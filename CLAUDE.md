@@ -153,8 +153,11 @@ và nút **"Mở trên Google Maps"**.
 - **Nhóm** (thêm 29/11/2026): danh sách hiện **các nhóm dạng accordion trước** (bấm để
   xổ ra), **công ty chưa có nhóm nằm sau, cùng cấp**. Cả hai xếp theo tên, theo thứ
   tự chữ cái tiếng Việt ("Đ" đứng sau "D", không phải sau "Z"). Nút **Tạo nhóm** ở
-  đầu danh sách và trong form công ty; **đổi tên / xoá** bằng hai nút trên đầu mỗi
-  nhóm. Xoá nhóm thì công ty trong đó **ra ngoài thành công ty lẻ, không bị xoá**.
+  đầu danh sách và trong form công ty. Mỗi nhóm có hai nút trên đầu: **✏️ Sửa nhóm**
+  mở màn hình toàn màn hình (như bảng chọn ở trang tối ưu) để đổi tên **và thêm/bớt
+  công ty** bằng checkbox — tick công ty đang ở nhóm khác là chuyển nó sang, bỏ tick
+  là đưa ra ngoài; danh sách xếp thành viên trước và không nhảy chỗ khi tick. **🗑
+  Xoá nhóm** thì công ty trong đó **ra ngoài thành công ty lẻ, không bị xoá**.
   Đang tìm thì nhóm nào có kết quả tự xổ ra, nhóm không có kết quả bị ẩn; gõ đúng
   tên nhóm thì ra cả nhóm. Không tìm thì nhóm rỗng vẫn hiện, kẻo vừa tạo xong đã
   không thấy đâu. Bảng chọn ở trang tối ưu xổ theo nhóm y vậy (ẩn nhóm rỗng, tự mở
@@ -528,7 +531,8 @@ src/
     route-form.tsx  company-form.tsx  company-picker-sheet.tsx
     company-list.tsx                danh sách theo nhóm + chế độ gộp
     group-section.tsx               một nhóm dạng accordion (dùng chung với bảng chọn)
-    group-name-dialog.tsx           hộp tạo / đổi tên nhóm
+    group-name-dialog.tsx           hộp tạo nhóm nhanh
+    group-edit-sheet.tsx            sửa nhóm: tên + thêm/bớt công ty
     gate-photo-field.tsx            ảnh mã vào cổng trong form công ty
     settings-form.tsx
     address-input.tsx  account-menu.tsx  bottom-tabs.tsx

@@ -133,6 +133,12 @@ companies.group_id → foreign key (group_id, user_id)
 - Gán nhóm khi lưu công ty bằng câu `update` riêng sau `save_company`, cùng câu với
   ảnh mã vào cổng — không đổi chữ ký hàm (quy tắc 3.8).
 - **Gộp công ty**: công ty giữ lại giữ nhóm của nó; nhóm của các công ty bị gộp bỏ đi.
+- **Sửa nhóm** (`updateGroup` trong `src/lib/companies/actions.ts`): đổi tên trước,
+  rồi tính ai vào ai ra **so với thành viên hiện có trong database** (không tin vào
+  màn hình có thể đã cũ), rồi hai câu `update`. Ba câu riêng, **không chung
+  transaction** — làm nguyên tử thì phải thêm hàm Postgres và một migration nữa. Hỏng
+  giữa chừng thì nhóm cập nhật dở nhưng không mất gì, mở lại màn hình sửa là thấy
+  đúng trạng thái. Tên trùng thì dừng ngay từ bước đổi tên, chưa ai bị chuyển.
 
 Đã chạy thử migration bằng PGlite: xếp vào nhóm người khác bị chặn, tên trùng bị
 chặn, xoá nhóm thì công ty còn nguyên và ra ngoài.

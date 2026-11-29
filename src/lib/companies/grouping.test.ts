@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { groupCompanies } from "./grouping";
+import {
+  groupCompanies,
+  membershipChanges,
+  orderForGroupEditor,
+} from "./grouping";
 
 const company = (
   id: string,
@@ -63,5 +67,39 @@ describe("groupCompanies", () => {
   it("shows a company whose group is unknown as ungrouped, not hidden", () => {
     const r = groupCompanies([company("x", "X", "gone")], groups);
     expect(ids(r.ungrouped)).toEqual(["x"]);
+  });
+});
+
+describe("membershipChanges", () => {
+  it("adds the newly ticked and removes the unticked", () => {
+    expect(membershipChanges(["a", "b"], ["b", "c"])).toEqual({
+      add: ["c"],
+      remove: ["a"],
+    });
+  });
+
+  it("changes nothing when nothing changed", () => {
+    expect(membershipChanges(["a"], ["a"])).toEqual({ add: [], remove: [] });
+  });
+
+  it("empties the group when nothing is ticked", () => {
+    expect(membershipChanges(["a", "b"], [])).toEqual({
+      add: [],
+      remove: ["a", "b"],
+    });
+  });
+
+  it("ignores a company sent twice", () => {
+    expect(membershipChanges([], ["a", "a"])).toEqual({
+      add: ["a"],
+      remove: [],
+    });
+  });
+});
+
+describe("orderForGroupEditor", () => {
+  it("lists the group's members first, then the rest, each by name", () => {
+    const order = orderForGroupEditor(companies, "bd").map((c) => c.id);
+    expect(order).toEqual(["dai", "kisoo", "lone", "craft", "delta"]);
   });
 });

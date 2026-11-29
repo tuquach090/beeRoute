@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { companySchema } from "@/lib/validation/company";
 import { groupNameSchema } from "@/lib/validation/group";
+import { z } from "zod";
+import { membershipChanges } from "./grouping";
 import { PHOTO_BUCKET } from "@/lib/trips/storage";
 import { vi } from "@/lib/i18n/vi";
 import { findDuplicateName } from "./match";
@@ -216,40 +218,91 @@ export async function createGroup(raw: unknown): Promise<GroupResult> {
   return { ok: true, id: data.id, name: data.name };
 }
 
-export async function renameGroup(
+/**
+ * Saves the group editor: the group's name and exactly which companies are in
+ * it. Ticking a company that sits in another group moves it here — a company
+ * belongs to at most one group. Unticking one leaves it ungrouped, not deleted.
+ *
+ * Who joins and who leaves is worked out against the members as they are now
+ * in the database, not as the browser last saw them.
+ *
+ * Three statements, not one transaction: doing this atomically would need a
+ * new Postgres function and another migration to run. If one fails half way
+ * the group is left partly updated but nothing is lost, and opening the
+ * editor again shows exactly where it stands.
+ */
+export async function updateGroup(
   groupId: string,
-  raw: unknown,
+  raw: { name: unknown; memberIds: unknown },
 ): Promise<GroupResult> {
-  const parsed = groupNameSchema.safeParse(raw);
-  if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0]?.message ?? "" };
+  const parsedName = groupNameSchema.safeParse(raw.name);
+  if (!parsedName.success) {
+    return { ok: false, message: parsedName.error.issues[0]?.message ?? "" };
+  }
+  const parsedIds = memberIdsSchema.safeParse(raw.memberIds);
+  if (!parsedIds.success) {
+    return { ok: false, message: "Danh sách công ty không hợp lệ" };
   }
 
   const supabase = await createClient();
+
+  // Rename first: a duplicate name stops everything before any company moves.
   // RLS limits the update to the owner; no row back means not found or not
   // theirs, which reads the same to the user.
-  const { data, error } = await supabase
+  const { data: group, error: renameError } = await supabase
     .from("company_groups")
-    .update({ name: parsed.data })
+    .update({ name: parsedName.data })
     .eq("id", groupId)
     .select("id, name")
     .maybeSingle();
 
-  if (error) {
+  if (renameError) {
     return {
       ok: false,
       message:
-        error.code === UNIQUE_VIOLATION
-          ? vi.groups.duplicate(parsed.data)
-          : error.message,
+        renameError.code === UNIQUE_VIOLATION
+          ? vi.groups.duplicate(parsedName.data)
+          : renameError.message,
     };
   }
-  if (!data) return { ok: false, message: vi.groups.gone };
+  if (!group) return { ok: false, message: vi.groups.gone };
+
+  const { data: current, error: readError } = await supabase
+    .from("companies")
+    .select("id")
+    .eq("group_id", groupId);
+  if (readError) return { ok: false, message: readError.message };
+
+  const { add, remove } = membershipChanges(
+    (current ?? []).map((c) => c.id),
+    parsedIds.data,
+  );
+
+  if (remove.length > 0) {
+    const { error } = await supabase
+      .from("companies")
+      .update({ group_id: null })
+      .in("id", remove);
+    if (error) return { ok: false, message: error.message };
+  }
+
+  // RLS only lets the owner touch their own companies, and the composite
+  // foreign key refuses a group of another owner, so a forged id is inert.
+  if (add.length > 0) {
+    const { error } = await supabase
+      .from("companies")
+      .update({ group_id: groupId })
+      .in("id", add);
+    if (error) return { ok: false, message: error.message };
+  }
 
   revalidatePath("/companies");
   revalidatePath("/");
-  return { ok: true, id: data.id, name: data.name };
+  return { ok: true, id: group.id, name: group.name };
 }
+
+/** A sane cap: the rider has a few dozen companies, not thousands. */
+const memberIdsSchema = z.array(z.string().trim().min(1)).max(1000);
 
 /**
  * Deletes a group. Its companies are NOT deleted: the foreign key sets their

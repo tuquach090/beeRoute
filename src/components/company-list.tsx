@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { RowChevron } from "@/components/row-chevron";
+import { GroupEditSheet } from "@/components/group-edit-sheet";
 import { GroupNameDialog } from "@/components/group-name-dialog";
 import { GroupSection } from "@/components/group-section";
 import { Button } from "@/components/ui/button";
@@ -33,20 +34,18 @@ import {
   createGroup,
   deleteGroup,
   mergeCompanies,
-  renameGroup,
 } from "@/lib/companies/actions";
 import { groupCompanies, type GroupLite } from "@/lib/companies/grouping";
 import { cn } from "@/lib/utils";
 import { vi } from "@/lib/i18n/vi";
 import type { CompanyWithContacts } from "@/lib/companies/queries";
 
-type GroupDialog = { mode: "create" } | { mode: "rename"; group: GroupLite };
-
 /**
  * The company list: groups as an accordion first, ungrouped companies after
- * them at the same level. A search box on top, quick group create/rename/
- * delete, and a merge mode: tick the duplicates, pick which one survives, and
- * the rest fold into it (merge_companies in the migration).
+ * them at the same level. A search box on top, quick group create, an editor
+ * per group (its name and which companies are in it), delete, and a merge
+ * mode: tick the duplicates, pick which one survives, and the rest fold into
+ * it (merge_companies in the migration).
  */
 export function CompanyList({
   companies,
@@ -63,7 +62,8 @@ export function CompanyList({
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState("");
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
-  const [groupDialog, setGroupDialog] = useState<GroupDialog | null>(null);
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [editing, setEditing] = useState<GroupLite | null>(null);
   const [deleting, setDeleting] = useState<GroupLite | null>(null);
   const [deletePending, startDelete] = useTransition();
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -88,19 +88,20 @@ export function CompanyList({
     });
   }
 
-  async function submitGroup(name: string) {
-    if (!groupDialog) return { ok: false as const, message: "" };
-    const result =
-      groupDialog.mode === "create"
-        ? await createGroup(name)
-        : await renameGroup(groupDialog.group.id, name);
+  async function submitNewGroup(name: string) {
+    const result = await createGroup(name);
     if (!result.ok) return result;
     // Open a new group straight away, so it is obvious where it went.
-    if (groupDialog.mode === "create") {
-      setOpenGroups((prev) => new Set(prev).add(result.id));
-    }
+    setOpenGroups((prev) => new Set(prev).add(result.id));
     router.refresh();
     return { ok: true as const };
+  }
+
+  function groupSaved(id: string) {
+    setEditing(null);
+    // Show the group just edited open, so the change is visible.
+    setOpenGroups((prev) => new Set(prev).add(id));
+    router.refresh();
   }
 
   function confirmDelete() {
@@ -218,7 +219,7 @@ export function CompanyList({
           <Button
             variant="outline"
             className="h-11 flex-1 gap-2"
-            onClick={() => setGroupDialog({ mode: "create" })}
+            onClick={() => setCreatingGroup(true)}
           >
             <FolderPlus className="size-4" aria-hidden />
             {vi.groups.create}
@@ -258,8 +259,8 @@ export function CompanyList({
                     variant="ghost"
                     size="icon"
                     className="size-10"
-                    aria-label={`${vi.groups.rename}: ${group.name}`}
-                    onClick={() => setGroupDialog({ mode: "rename", group })}
+                    aria-label={`${vi.groups.edit}: ${group.name}`}
+                    onClick={() => setEditing(group)}
                   >
                     <Pencil className="size-4" aria-hidden />
                   </Button>
@@ -414,20 +415,23 @@ export function CompanyList({
       </Dialog>
 
       <GroupNameDialog
-        // Keyed so the input starts from the right name each time it opens.
-        key={groupDialog?.mode === "rename" ? groupDialog.group.id : "create"}
-        open={groupDialog !== null}
-        onOpenChange={(open) => !open && setGroupDialog(null)}
-        title={
-          groupDialog?.mode === "rename"
-            ? vi.groups.renameTitle
-            : vi.groups.createTitle
-        }
-        initialName={
-          groupDialog?.mode === "rename" ? groupDialog.group.name : ""
-        }
-        onSubmit={submitGroup}
+        open={creatingGroup}
+        onOpenChange={setCreatingGroup}
+        title={vi.groups.createTitle}
+        onSubmit={submitNewGroup}
       />
+
+      {editing && (
+        <GroupEditSheet
+          // Keyed so each group's editor starts from that group's members.
+          key={editing.id}
+          group={editing}
+          companies={companies}
+          groups={groups}
+          onClose={() => setEditing(null)}
+          onSaved={() => groupSaved(editing.id)}
+        />
+      )}
 
       <Dialog
         open={deleting !== null}

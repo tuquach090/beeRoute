@@ -61,3 +61,34 @@ export function groupCompanies<T extends Groupable>(
     ungrouped: ungrouped.sort(byName),
   };
 }
+
+/**
+ * What saving the group editor has to change: who joins, who leaves.
+ * Computed on the server from the group's members as they are NOW, not as the
+ * browser last saw them, so a stale screen cannot undo someone else's move.
+ */
+export function membershipChanges(
+  currentIds: string[],
+  wantedIds: string[],
+): { add: string[]; remove: string[] } {
+  const current = new Set(currentIds);
+  const wanted = new Set(wantedIds);
+  return {
+    add: [...wanted].filter((id) => !current.has(id)),
+    remove: [...current].filter((id) => !wanted.has(id)),
+  };
+}
+
+/**
+ * Order for the group editor's checklist: the group's members first, then
+ * everyone else, each by name. Decided once when the editor opens, so a row
+ * does not jump away from the thumb the moment it is ticked.
+ */
+export function orderForGroupEditor<
+  T extends { group_id: string | null; display_name: string },
+>(companies: T[], groupId: string): T[] {
+  const byName = (a: T, b: T) => byVi(a.display_name, b.display_name);
+  const inGroup = companies.filter((c) => c.group_id === groupId).sort(byName);
+  const others = companies.filter((c) => c.group_id !== groupId).sort(byName);
+  return [...inGroup, ...others];
+}
