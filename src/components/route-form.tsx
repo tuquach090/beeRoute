@@ -29,6 +29,7 @@ import { useCurrentLocation } from "@/lib/use-current-location";
 import { cn } from "@/lib/utils";
 import { vi } from "@/lib/i18n/vi";
 import type { CompanyWithContacts } from "@/lib/companies/queries";
+import type { GroupLite } from "@/lib/companies/grouping";
 import {
   AD_HOC_KEY,
   EMPTY_DRAFT,
@@ -55,6 +56,8 @@ import {
 
 type Props = {
   companies: CompanyWithContacts[];
+  /** For showing the picker grouped, like the companies page. */
+  groups: GroupLite[];
   addedId?: string;
   /** Present when editing a saved trip rather than building an ad-hoc route. */
   trip?: TripDetail;
@@ -84,6 +87,7 @@ export function RouteForm({
   presetDate,
   presetSlot,
   defaultStart,
+  groups,
 }: Props) {
   // Editing a trip gets its own sessionStorage namespace, so it cannot
   // overwrite a half-built ad-hoc route sitting in the other tab.
@@ -387,6 +391,7 @@ export function RouteForm({
 
         <CompanyPickerSheet
           companies={companies}
+          groups={groups}
           selectedIds={draft.selectedIds}
           onConfirm={(ids) => patch({ selectedIds: ids })}
         />

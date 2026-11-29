@@ -10,12 +10,16 @@ Schema nằm ở `supabase/migrations/`. File này giải thích **vì sao** nó
 | `20261025000002_delivery_photos_bucket.sql` | bucket Storage `delivery-photos` + policy |
 | `20261116000001_optional_end_and_default_start.sql` | bỏ điểm kết thúc bắt buộc + điểm bắt đầu mặc định |
 
-## Sáu bảng
+## Bảy bảng
 
 ```
 auth.users  (Supabase quản lý)
     │
     ├─ 1:1 ─→ public.profiles          thông tin cơ bản lấy từ Google
+    │
+    ├─ 1:N ─→ public.company_groups    nhóm do người dùng tự đặt (từ 29/11/2026)
+    │              │
+    │              └─ 0..1 ← public.companies.group_id
     │
     ├─ 1:N ─→ public.companies         user_id = chủ sở hữu
     │              │
@@ -28,7 +32,7 @@ auth.users  (Supabase quản lý)
                                   └─ 1:N ─→ public.trip_stop_photos
 ```
 
-Ba bảng đầu là danh mục — thứ người dùng khai báo một lần rồi dùng lại. Ba bảng
+Bốn bảng đầu là danh mục — thứ người dùng khai báo một lần rồi dùng lại. Ba bảng
 sau là lịch sử vận hành — sinh ra mỗi lần chạy xe. Hai nhóm này có luật phân
 quyền **khác nhau**, xem mục [Chuyến](#chuyến-trips-trip_stops-trip_stop_photos).
 
@@ -97,6 +101,41 @@ chưa có ảnh, và trình duyệt xoá file vừa tải.
 
 Bảng con, `on delete cascade` theo `companies`. Xoá công ty là mất luôn liên hệ.
 `sort_order` để giữ thứ tự các dòng liên hệ người dùng nhập.
+
+### `company_groups` — nhóm công ty
+
+Migration `20261129000001`. Mỗi công ty thuộc **tối đa một** nhóm, qua
+`companies.group_id` (cho phép NULL).
+
+```sql
+company_groups (id, user_id, name, created_at, updated_at, unique (id, user_id))
+unique index (user_id, lower(btrim(name)))
+companies.group_id → foreign key (group_id, user_id)
+                     references company_groups (id, user_id)
+                     on delete set null (group_id)
+```
+
+- **Bảng chứ không phải cột chữ**, chủ dự án chọn: tạo được nhóm rỗng trước khi
+  xếp công ty vào, và đổi tên nhóm chỉ sửa một dòng.
+- **Khoá ngoại ghép `(group_id, user_id)`**: công ty chỉ xếp được vào nhóm *cùng
+  chủ*. Khoá ngoại thường chỉ trên `group_id` sẽ nhận bất kỳ id nhóm nào client gửi
+  lên, vì kiểm tra khoá ngoại không đi qua RLS.
+- **Xoá nhóm không xoá công ty**: `on delete set null (group_id)` (cú pháp Postgres
+  15+) chỉ đưa `group_id` về NULL, giữ nguyên `user_id`. Công ty ra ngoài thành
+  công ty lẻ.
+- **Tên nhóm không trùng** (không phân biệt hoa thường, khoảng trắng hai đầu) bằng
+  unique index thật — khác tên công ty, vì bảng mới nên không có dữ liệu cũ trùng.
+  App còn gộp khoảng trắng giữa các chữ trước khi lưu (`src/lib/validation/group.ts`).
+- **Chỉ chủ sở hữu thấy**, không có nhánh `or is_public`, kể cả khi công ty trong
+  nhóm là công khai.
+- **Có `grant` tường minh** cho `authenticated` ngay trong migration, không trông
+  vào ô "Grant API access to new tables automatically" lúc tạo project.
+- Gán nhóm khi lưu công ty bằng câu `update` riêng sau `save_company`, cùng câu với
+  ảnh mã vào cổng — không đổi chữ ký hàm (quy tắc 3.8).
+- **Gộp công ty**: công ty giữ lại giữ nhóm của nó; nhóm của các công ty bị gộp bỏ đi.
+
+Đã chạy thử migration bằng PGlite: xếp vào nhóm người khác bị chặn, tên trùng bị
+chặn, xoá nhóm thì công ty còn nguyên và ra ngoài.
 
 ## Cờ `is_public` công khai những gì
 
@@ -306,7 +345,7 @@ Nút duy nhất cần xoay nếu muốn gấp đôi thời gian đó: `MAX_EDGE_
 
 ## Row Level Security
 
-RLS bật trên cả sáu bảng. Không có policy nào cho vai trò `anon` — chưa đăng nhập
+RLS bật trên cả bảy bảng. Không có policy nào cho vai trò `anon` — chưa đăng nhập
 là không đọc được gì.
 
 | Bảng | Đọc | Ghi |
@@ -315,6 +354,7 @@ là không đọc được gì.
 | `companies` | của mình **hoặc** `is_public = true` | chỉ chủ sở hữu |
 | *(bucket)* ảnh mã vào cổng | **chỉ chủ thư mục**, kể cả khi công ty `is_public` | chỉ chủ thư mục |
 | `company_contacts` | theo đúng quyền đọc của công ty cha | chỉ chủ sở hữu công ty cha |
+| `company_groups` | **chỉ của mình** | chỉ của mình |
 | `trips` | **chỉ của mình** | chỉ của mình |
 | `trip_stops` | theo quyền đọc chuyến cha | chỉ chủ sở hữu chuyến cha |
 | `trip_stop_photos` | theo quyền đọc điểm dừng cha | chỉ chủ sở hữu điểm dừng cha |
@@ -346,6 +386,8 @@ Hai điểm đáng chú ý trong policy ghi:
 | `companies_user_id_idx` | danh sách công ty của một người |
 | `companies_is_public_idx` | tìm công ty người khác chia sẻ (partial, chỉ index dòng `is_public = true`) |
 | `company_contacts_company_id_idx` | lấy liên hệ theo công ty, đã sắp theo `sort_order` |
+| `company_groups_user_name_key` | unique: không trùng tên nhóm của một người |
+| `companies_group_id_idx` | công ty theo nhóm; xoá nhóm thì đặt NULL nhanh |
 | `trips_user_date_idx` | `(user_id, trip_date)` — phục vụ cả lưới lịch tháng lẫn một ngày |
 | `trip_stops_trip_id_idx` | lấy điểm dừng theo chuyến, đã sắp theo `sort_order` |
 | `trip_stop_photos_stop_id_idx` | lấy ảnh theo điểm dừng |

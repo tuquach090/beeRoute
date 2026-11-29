@@ -3,8 +3,21 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Combine, Globe, Loader2, Phone, Search, X } from "lucide-react";
+import {
+  Check,
+  Combine,
+  FolderPlus,
+  Globe,
+  Loader2,
+  Pencil,
+  Phone,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { RowChevron } from "@/components/row-chevron";
+import { GroupNameDialog } from "@/components/group-name-dialog";
+import { GroupSection } from "@/components/group-section";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -16,20 +29,31 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { mergeCompanies } from "@/lib/companies/actions";
-import { companySearchFields, matchesSearch } from "@/lib/companies/match";
+import {
+  createGroup,
+  deleteGroup,
+  mergeCompanies,
+  renameGroup,
+} from "@/lib/companies/actions";
+import { groupCompanies, type GroupLite } from "@/lib/companies/grouping";
 import { cn } from "@/lib/utils";
 import { vi } from "@/lib/i18n/vi";
 import type { CompanyWithContacts } from "@/lib/companies/queries";
 
+type GroupDialog = { mode: "create" } | { mode: "rename"; group: GroupLite };
+
 /**
- * The company list with a search box, plus a merge mode: tick the duplicates, pick which one
- * survives, and the rest fold into it (merge_companies in the migration).
+ * The company list: groups as an accordion first, ungrouped companies after
+ * them at the same level. A search box on top, quick group create/rename/
+ * delete, and a merge mode: tick the duplicates, pick which one survives, and
+ * the rest fold into it (merge_companies in the migration).
  */
 export function CompanyList({
   companies,
+  groups,
 }: {
   companies: CompanyWithContacts[];
+  groups: GroupLite[];
 }) {
   const router = useRouter();
   const [merging, setMerging] = useState(false);
@@ -38,11 +62,72 @@ export function CompanyList({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState("");
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
+  const [groupDialog, setGroupDialog] = useState<GroupDialog | null>(null);
+  const [deleting, setDeleting] = useState<GroupLite | null>(null);
+  const [deletePending, startDelete] = useTransition();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const shown = useMemo(
-    () => companies.filter((c) => matchesSearch(companySearchFields(c), query)),
-    [companies, query],
+  const grouped = useMemo(
+    () => groupCompanies(companies, groups, query),
+    [companies, groups, query],
   );
+  const shownCount =
+    grouped.groups.reduce((n, g) => n + g.companies.length, 0) +
+    grouped.ungrouped.length;
+  const searching = query.trim() !== "";
+  const memberCount = (id: string) =>
+    companies.filter((c) => c.group_id === id).length;
+
+  function toggleGroup(id: string) {
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function submitGroup(name: string) {
+    if (!groupDialog) return { ok: false as const, message: "" };
+    const result =
+      groupDialog.mode === "create"
+        ? await createGroup(name)
+        : await renameGroup(groupDialog.group.id, name);
+    if (!result.ok) return result;
+    // Open a new group straight away, so it is obvious where it went.
+    if (groupDialog.mode === "create") {
+      setOpenGroups((prev) => new Set(prev).add(result.id));
+    }
+    router.refresh();
+    return { ok: true as const };
+  }
+
+  function confirmDelete() {
+    if (!deleting) return;
+    setDeleteError(null);
+    startDelete(async () => {
+      const result = await deleteGroup(deleting.id);
+      if (!result.ok) {
+        setDeleteError(result.message);
+        return;
+      }
+      setDeleting(null);
+      router.refresh();
+    });
+  }
+
+  function row(c: CompanyWithContacts) {
+    return (
+      <CompanyRow
+        key={c.id}
+        company={c}
+        merging={merging}
+        checked={selected.includes(c.id)}
+        onToggle={() => toggle(c.id)}
+      />
+    );
+  }
 
   const chosen = companies.filter((c) => selected.includes(c.id));
   const target = chosen.find((c) => c.id === targetId) ?? null;
@@ -119,88 +204,85 @@ export function CompanyList({
             className="text-muted-foreground tnum mt-1.5 text-xs"
             aria-live="polite"
           >
-            {vi.companies.resultCount(shown.length, companies.length)}
+            {vi.companies.resultCount(shownCount, companies.length)}
           </p>
         )}
       </div>
 
-      {companies.length >= 2 &&
-        (merging ? (
-          <p className="bg-tint text-tint-foreground rounded-xl p-3 text-sm leading-5">
-            {vi.merge.selectHint}
-          </p>
-        ) : (
+      {merging ? (
+        <p className="bg-tint text-tint-foreground rounded-xl p-3 text-sm leading-5">
+          {vi.merge.selectHint}
+        </p>
+      ) : (
+        <div className="flex gap-2">
           <Button
             variant="outline"
-            className="h-11 w-full gap-2"
-            onClick={() => setMerging(true)}
+            className="h-11 flex-1 gap-2"
+            onClick={() => setGroupDialog({ mode: "create" })}
           >
-            <Combine className="size-4" aria-hidden />
-            {vi.merge.start}
+            <FolderPlus className="size-4" aria-hidden />
+            {vi.groups.create}
           </Button>
-        ))}
+          {companies.length >= 2 && (
+            <Button
+              variant="outline"
+              className="h-11 flex-1 gap-2"
+              onClick={() => setMerging(true)}
+            >
+              <Combine className="size-4" aria-hidden />
+              {vi.merge.start}
+            </Button>
+          )}
+        </div>
+      )}
 
-      {shown.length === 0 && (
+      {searching && shownCount === 0 && (
         <p className="text-muted-foreground py-8 text-center text-sm">
           {vi.companies.notFound}
         </p>
       )}
 
       <ul className={cn("space-y-2", merging && "pb-20")}>
-        {shown.map((c) => {
-          const body = (
-            <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{c.display_name}</span>
-                {c.is_public && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-accent-foreground">
-                    <Globe className="size-3" aria-hidden />
-                    {vi.companies.publicBadge}
-                  </span>
-                )}
-              </span>
-              <span className="mt-0.5 block text-sm leading-5 text-muted-foreground wrap-anywhere">
-                {c.address}
-              </span>
-              <span className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Phone className="size-3" aria-hidden />
-                {c.company_contacts.length > 0
-                  ? vi.companies.contactCount(c.company_contacts.length)
-                  : vi.companies.noContact}
-              </span>
-            </span>
-          );
-
-          const checked = selected.includes(c.id);
-          return (
-            <li key={c.id}>
-              {merging ? (
-                <label
-                  className={cn(
-                    "flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors",
-                    checked
-                      ? "border-primary bg-tint"
-                      : "bg-card hover:bg-muted",
-                  )}
-                >
-                  <Checkbox
-                    checked={checked}
-                    onCheckedChange={() => toggle(c.id)}
-                  />
-                  {body}
-                </label>
-              ) : (
-                <Link
-                  href={`/companies/${c.id}/edit`}
-                  className="flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors hover:bg-muted"
-                >
-                  {body}
-                  <RowChevron />
-                </Link>
-              )}
-            </li>
-          );
-        })}
+        {grouped.groups.map(({ group, companies: members }) => (
+          <GroupSection
+            key={group.id}
+            name={group.name}
+            count={members.length}
+            // A search forces matching groups open; otherwise the rider decides.
+            open={searching || openGroups.has(group.id)}
+            onToggle={() => toggleGroup(group.id)}
+            actions={
+              !merging && (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-10"
+                    aria-label={`${vi.groups.rename}: ${group.name}`}
+                    onClick={() => setGroupDialog({ mode: "rename", group })}
+                  >
+                    <Pencil className="size-4" aria-hidden />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-destructive size-10"
+                    aria-label={`${vi.groups.delete}: ${group.name}`}
+                    onClick={() => {
+                      setDeleteError(null);
+                      setDeleting(group);
+                    }}
+                  >
+                    <Trash2 className="size-4" aria-hidden />
+                  </Button>
+                </>
+              )
+            }
+          >
+            {members.map(row)}
+          </GroupSection>
+        ))}
+        {grouped.ungrouped.map(row)}
       </ul>
 
       {merging && (
@@ -330,6 +412,128 @@ export function CompanyList({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <GroupNameDialog
+        // Keyed so the input starts from the right name each time it opens.
+        key={groupDialog?.mode === "rename" ? groupDialog.group.id : "create"}
+        open={groupDialog !== null}
+        onOpenChange={(open) => !open && setGroupDialog(null)}
+        title={
+          groupDialog?.mode === "rename"
+            ? vi.groups.renameTitle
+            : vi.groups.createTitle
+        }
+        initialName={
+          groupDialog?.mode === "rename" ? groupDialog.group.name : ""
+        }
+        onSubmit={submitGroup}
+      />
+
+      <Dialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && !deletePending && setDeleting(null)}
+      >
+        <DialogContent className="max-w-xs rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-left">
+              {vi.groups.deleteConfirmTitle}
+            </DialogTitle>
+            <DialogDescription className="text-left">
+              {deleting &&
+                vi.groups.deleteConfirmBody(
+                  deleting.name,
+                  memberCount(deleting.id),
+                )}
+            </DialogDescription>
+          </DialogHeader>
+          {deleteError && (
+            <p className="bg-destructive/10 text-destructive rounded-lg p-2.5 text-sm">
+              {deleteError}
+            </p>
+          )}
+          <DialogFooter className="flex-row gap-3">
+            <Button
+              variant="outline"
+              className="h-12 flex-1"
+              onClick={() => setDeleting(null)}
+              disabled={deletePending}
+            >
+              {vi.groups.cancel}
+            </Button>
+            <Button
+              variant="destructive"
+              className="h-12 flex-1 gap-2"
+              onClick={confirmDelete}
+              disabled={deletePending}
+            >
+              {deletePending && (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              )}
+              {vi.groups.delete}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
+  );
+}
+
+/** One company: a link to edit it, or a checkbox row in merge mode. */
+function CompanyRow({
+  company: c,
+  merging,
+  checked,
+  onToggle,
+}: {
+  company: CompanyWithContacts;
+  merging: boolean;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  const body = (
+    <span className="min-w-0 flex-1">
+      <span className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{c.display_name}</span>
+        {c.is_public && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-accent-foreground">
+            <Globe className="size-3" aria-hidden />
+            {vi.companies.publicBadge}
+          </span>
+        )}
+      </span>
+      <span className="mt-0.5 block text-sm leading-5 text-muted-foreground wrap-anywhere">
+        {c.address}
+      </span>
+      <span className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Phone className="size-3" aria-hidden />
+        {c.company_contacts.length > 0
+          ? vi.companies.contactCount(c.company_contacts.length)
+          : vi.companies.noContact}
+      </span>
+    </span>
+  );
+
+  return (
+    <li>
+      {merging ? (
+        <label
+          className={cn(
+            "flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors",
+            checked ? "border-primary bg-tint" : "bg-card hover:bg-muted",
+          )}
+        >
+          <Checkbox checked={checked} onCheckedChange={onToggle} />
+          {body}
+        </label>
+      ) : (
+        <Link
+          href={`/companies/${c.id}/edit`}
+          className="flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors hover:bg-muted"
+        >
+          {body}
+          <RowChevron />
+        </Link>
+      )}
+    </li>
   );
 }

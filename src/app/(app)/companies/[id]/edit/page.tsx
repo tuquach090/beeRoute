@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CompanyForm } from "@/components/company-form";
-import { getCompany } from "@/lib/companies/queries";
+import { getCompany, listOwnGroups } from "@/lib/companies/queries";
 import { createClient } from "@/lib/supabase/server";
 import { vi } from "@/lib/i18n/vi";
 
@@ -11,7 +11,10 @@ export default async function EditCompanyPage({
   params,
 }: PageProps<"/companies/[id]/edit">) {
   const { id } = await params;
-  const company = await getCompany(id);
+  const [company, groups] = await Promise.all([
+    getCompany(id),
+    listOwnGroups(),
+  ]);
 
   if (!company) notFound();
 
@@ -23,5 +26,5 @@ export default async function EditCompanyPage({
 
   if (company.user_id !== user?.id) notFound();
 
-  return <CompanyForm company={company} />;
+  return <CompanyForm company={company} groups={groups} />;
 }

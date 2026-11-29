@@ -76,6 +76,12 @@ export const companySchema = z.object({
     .trim()
     .nullish()
     .transform((v) => (v ? v : null)),
+  /** The group this company is filed in, or null for none. */
+  groupId: z
+    .string()
+    .trim()
+    .nullish()
+    .transform((v) => (v ? v : null)),
   contacts: z
     .array(contactSchema)
     .max(20, "Tối đa 20 dòng liên hệ")

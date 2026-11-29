@@ -115,7 +115,7 @@ với "đã cố ý đổi sang Vị trí hiện tại", và điểm mặc đị
 chuyển trang.
 
 **b) Các điểm đến** (bắt buộc ít nhất 1):
-- Nút **"+ Thêm điểm đến"** → màn hình chọn công ty **toàn màn hình, ô tìm nằm trên cùng** (để bàn phím không che), tìm như ở danh sách công ty (mục 5.3),
+- Nút **"+ Thêm điểm đến"** → màn hình chọn công ty **toàn màn hình, ô tìm nằm trên cùng** (để bàn phím không che), **xổ theo nhóm** và tìm như ở danh sách công ty (mục 5.3),
   chọn nhiều bằng checkbox, bấm "Xong". Huỷ thì không áp dụng gì.
 - Chưa có công ty nào hoặc không tìm thấy → nút **"Tạo công ty mới"** →
   `/companies/new?returnTo=/`.
@@ -147,8 +147,19 @@ và nút **"Mở trên Google Maps"**.
 | Liên hệ | ❌ | Nhiều dòng. Mỗi dòng: tên người/phòng ban + số điện thoại |
 | Ghi chú | ❌ | Việc cần làm khi tới nơi |
 | Mã vào cổng | ❌ | **Một ảnh** (QR, thẻ, bảng hướng dẫn). Chụp hoặc chọn từ thư viện, đổi, xoá được |
+| Nhóm | ❌ | Tối đa một nhóm. Chọn bằng `<select>` gốc; có nút "Tạo nhóm" ngay cạnh |
 | Cho người khác tìm thấy | ❌ | Cờ `is_public`, mặc định tắt (xem mục 7) |
 
+- **Nhóm** (thêm 29/11/2026): danh sách hiện **các nhóm dạng accordion trước** (bấm để
+  xổ ra), **công ty chưa có nhóm nằm sau, cùng cấp**. Cả hai xếp theo tên, theo thứ
+  tự chữ cái tiếng Việt ("Đ" đứng sau "D", không phải sau "Z"). Nút **Tạo nhóm** ở
+  đầu danh sách và trong form công ty; **đổi tên / xoá** bằng hai nút trên đầu mỗi
+  nhóm. Xoá nhóm thì công ty trong đó **ra ngoài thành công ty lẻ, không bị xoá**.
+  Đang tìm thì nhóm nào có kết quả tự xổ ra, nhóm không có kết quả bị ẩn; gõ đúng
+  tên nhóm thì ra cả nhóm. Không tìm thì nhóm rỗng vẫn hiện, kẻo vừa tạo xong đã
+  không thấy đâu. Bảng chọn ở trang tối ưu xổ theo nhóm y vậy (ẩn nhóm rỗng, tự mở
+  sẵn nhóm đang có công ty được chọn), nhưng **vẫn tick từng công ty** — chủ dự án
+  không muốn tick cả nhóm một lần. Logic ở `src/lib/companies/grouping.ts`.
 - **Tìm kiếm** ở đầu danh sách (dính dưới thanh đầu trang khi cuộn): tìm theo tên,
   địa chỉ, tên người liên hệ, số điện thoại; **không cần gõ dấu** ("dai hoa" ra
   "Đại Hoa"); mọi từ phải có mặt nhưng không cần đúng thứ tự. Bảng chọn công ty ở
@@ -298,8 +309,8 @@ chặng trước là điểm đầu chặng sau, hiện nhiều nút "Mở chặ
 
 ## 7. Dữ liệu (Supabase)
 
-Sáu bảng: `profiles`, `companies`, `company_contacts`, và từ 25/10/2026 thêm
-`trips`, `trip_stops`, `trip_stop_photos`.
+Bảy bảng: `profiles`, `companies`, `company_contacts`, từ 25/10/2026 thêm
+`trips`, `trip_stops`, `trip_stop_photos`, và từ 29/11/2026 thêm `company_groups`.
 
 > **Thay đổi so với bản đặc tả đầu:** trước đây mục này ghi *"KHÔNG lưu kết quả tối ưu
 > tuyến"*. Chủ dự án đã gỡ để tra cứu được lịch sử và đính kèm ảnh chứng từ.
@@ -318,6 +329,10 @@ Khác với bản đặc tả ban đầu:
 - `companies` có thêm cột **`is_public boolean not null default false`**.
   Đặt tên `is_public` chứ không phải `public` vì `public` cũng là tên schema trong Postgres.
 - `company_contacts.phone` **cho phép NULL** (mục 5.3).
+- `company_groups` + `companies.group_id` (thêm 29/11/2026, mục 5.3). **Chỉ chủ sở hữu
+  thấy.** Khoá ngoại ghép `(group_id, user_id)` để không xếp được công ty vào nhóm
+  của người khác; `on delete set null (group_id)` để xoá nhóm không xoá công ty. Tên
+  nhóm không trùng bằng unique index thật. Chi tiết ở `docs/database.md`.
 - `companies.gate_photo_path text` (thêm 20/11/2026): đường dẫn ảnh mã vào cổng trong
   bucket, **không phải URL**. Một cột chứ không phải bảng: chủ dự án chốt mỗi công ty
   một ảnh, và không muốn thêm bảng. Check `companies_gate_photo_in_own_folder` bắt
@@ -337,13 +352,14 @@ Khi làm màn hình tìm công ty công khai thì phải quyết lại chỗ nà
 
 ### RLS
 
-Bật trên cả ba bảng, không có policy nào cho vai trò `anon`.
+Bật trên mọi bảng, không có policy nào cho vai trò `anon`. Bảng danh mục:
 
 | Bảng | Đọc | Ghi |
 |---|---|---|
 | `profiles` | dòng của mình | dòng của mình; insert do trigger |
 | `companies` | của mình **hoặc** `is_public` | chỉ chủ sở hữu |
 | `company_contacts` | theo quyền đọc công ty cha | chỉ chủ sở hữu công ty cha |
+| `company_groups` | **chỉ của mình** | chỉ của mình |
 
 ### Lưu công ty
 
@@ -484,7 +500,7 @@ Nếu sau này cần tìm theo tên trong app, dùng **Google Places API** (tố
 | **6. Hoàn thiện** | Trạng thái loading/lỗi/rỗng, kiểm tra trên điện thoại thật | ✅ xong |
 | **7. Chuyến** | Lưu chuyến, lịch tra cứu, ảnh chứng từ, lấy mẫu, đã giao | ✅ xong |
 | **8. Cài đặt + luật bên phải** | Bỏ điểm kết thúc, điểm bắt đầu mặc định, tối ưu theo hành lang | ✅ xong; luật bên phải gỡ ở GĐ 9 |
-| **9. Mã cổng + gộp + core mới** | Ảnh mã vào cổng, gộp công ty trùng, hộp thông tin công ty, core gần nhất trước, tìm công ty, lịch có mẫu/tỉnh xa | ⏳ đang làm |
+| **9. Mã cổng + gộp + core mới** | Ảnh mã vào cổng, gộp công ty trùng, hộp thông tin công ty, core gần nhất trước, tìm công ty, lịch có mẫu/tỉnh xa, nhóm công ty | ⏳ đang làm |
 
 Đã deploy: GitHub `tuquach090/beeRoute` → Vercel tự build khi push `main`.
 
@@ -510,7 +526,9 @@ src/
   components/
     ui/                             shadcn, không sửa tay
     route-form.tsx  company-form.tsx  company-picker-sheet.tsx
-    company-list.tsx                danh sách + chế độ gộp
+    company-list.tsx                danh sách theo nhóm + chế độ gộp
+    group-section.tsx               một nhóm dạng accordion (dùng chung với bảng chọn)
+    group-name-dialog.tsx           hộp tạo / đổi tên nhóm
     gate-photo-field.tsx            ảnh mã vào cổng trong form công ty
     settings-form.tsx
     address-input.tsx  account-menu.tsx  bottom-tabs.tsx
@@ -518,7 +536,7 @@ src/
   lib/
     supabase/                       client / server / middleware / env
     companies/                      queries.ts (đọc) + actions.ts (ghi, gộp) + storage.ts (đường dẫn ảnh mã cổng)
-                                    + match.ts (tìm không dấu, chặn tên trùng), có test
+                                    + match.ts (tìm không dấu, chặn tên trùng) + grouping.ts (gom nhóm), có test
     trips/                          queries/actions + storage.ts (đường dẫn ảnh) + classify.ts (tỉnh xa, có test)
     settings/                       queries/actions + types.ts (điểm bắt đầu mặc định)
     dates/vn-date.ts                múi giờ VN + lưới lịch, có test

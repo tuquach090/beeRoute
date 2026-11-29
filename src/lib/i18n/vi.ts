@@ -119,6 +119,7 @@ export const vi = {
     description: "Chọn các công ty cần giao trong chuyến này.",
     search: "Tìm theo tên, địa chỉ, người liên hệ, số",
     selectedCount: (n: number) => `Đã chọn ${n} công ty`,
+    pickedInGroup: (n: number) => `${n} đã chọn`,
     done: "Xong",
     cancel: "Huỷ",
     empty: "Chưa có công ty nào.",
@@ -142,6 +143,31 @@ export const vi = {
       `${shown} / ${total} công ty`,
   },
 
+  groups: {
+    create: "Tạo nhóm",
+    createTitle: "Tạo nhóm mới",
+    renameTitle: "Đổi tên nhóm",
+    rename: "Đổi tên",
+    delete: "Xoá nhóm",
+    name: "Tên nhóm",
+    namePlaceholder: "Ví dụ: Bình Dương",
+    save: "Lưu",
+    cancel: "Huỷ",
+    actions: (name: string) => `Thao tác với nhóm ${name}`,
+    count: (n: number) => `${n} công ty`,
+    empty: "Chưa có công ty nào trong nhóm này.",
+    deleteConfirmTitle: "Xoá nhóm này?",
+    deleteConfirmBody: (name: string, n: number) =>
+      n === 0
+        ? `Xoá nhóm "${name}".`
+        : `Xoá nhóm "${name}". ${n} công ty trong nhóm sẽ ra ngoài thành công ty lẻ, không bị xoá.`,
+    duplicate: (name: string) => `Đã có nhóm tên "${name}".`,
+    gone: "Nhóm này không còn nữa. Tải lại trang rồi chọn lại.",
+    ungrouped: "Chưa có nhóm",
+    field: "Nhóm",
+    none: "Không có nhóm",
+    fieldHint: "Gom các công ty cùng khu vực hoặc cùng tuyến để dễ tìm.",
+  },
   merge: {
     start: "Gộp công ty trùng",
     selectHint:
@@ -197,6 +223,8 @@ export const vi = {
     gatePhotoUndo: "Hoàn tác",
     gatePhotoUploading: "Đang tải ảnh lên…",
     sessionExpired: "Phiên đăng nhập đã hết hạn. Đăng nhập lại rồi thử lại.",
+    savedButExtraFailed: (detail: string) =>
+      `Đã lưu công ty nhưng chưa lưu được nhóm hoặc ảnh mã vào cổng: ${detail}`,
     duplicateName: (name: string) =>
       `Đã có công ty tên "${name}". Đặt tên khác để phân biệt.`,
     openDuplicate: "Mở công ty trùng tên",

@@ -62,6 +62,30 @@ export type Database = {
         };
         Relationships: [];
       };
+      company_groups: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          name: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          name?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       companies: {
         Row: {
           id: string;
@@ -73,6 +97,7 @@ export type Database = {
           note: string | null;
           is_public: boolean;
           gate_photo_path: string | null;
+          group_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -86,6 +111,7 @@ export type Database = {
           note?: string | null;
           is_public?: boolean;
           gate_photo_path?: string | null;
+          group_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -99,6 +125,7 @@ export type Database = {
           note?: string | null;
           is_public?: boolean;
           gate_photo_path?: string | null;
+          group_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -347,6 +374,8 @@ export type Database = {
 
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type Company = Database["public"]["Tables"]["companies"]["Row"];
+export type CompanyGroup =
+  Database["public"]["Tables"]["company_groups"]["Row"];
 export type CompanyContact =
   Database["public"]["Tables"]["company_contacts"]["Row"];
 export type Trip = Database["public"]["Tables"]["trips"]["Row"];

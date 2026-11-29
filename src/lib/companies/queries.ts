@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { PHOTO_BUCKET, SIGNED_URL_TTL_SECONDS } from "@/lib/trips/storage";
+import type { GroupLite } from "./grouping";
 
 export type CompanyWithContacts = {
   id: string;
@@ -13,6 +14,8 @@ export type CompanyWithContacts = {
   is_public: boolean;
   /** Storage path of the "mã vào cổng" photo. Not a URL — see getCompany. */
   gate_photo_path: string | null;
+  /** The group it is filed in, or null. See listOwnGroups. */
+  group_id: string | null;
   company_contacts: {
     id: string;
     contact_name: string | null;
@@ -28,7 +31,7 @@ export type CompanyDetail = CompanyWithContacts & {
 };
 
 const SELECT =
-  "id, user_id, display_name, address, lat, lng, note, is_public, gate_photo_path, company_contacts(id, contact_name, phone, sort_order)" as const;
+  "id, user_id, display_name, address, lat, lng, note, is_public, gate_photo_path, group_id, company_contacts(id, contact_name, phone, sort_order)" as const;
 
 /**
  * RLS already filters to rows the caller may read — own rows plus anything
@@ -51,6 +54,18 @@ export async function listOwnCompanies(): Promise<CompanyWithContacts[]> {
   if (error) throw new Error(error.message);
 
   return sortContacts((data ?? []) as unknown as CompanyWithContacts[]);
+}
+
+/** The caller's groups, by name. Owner-only by RLS; no is_public branch. */
+export async function listOwnGroups(): Promise<GroupLite[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("company_groups")
+    .select("id, name")
+    .order("name", { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return data ?? [];
 }
 
 export async function getCompany(id: string): Promise<CompanyDetail | null> {

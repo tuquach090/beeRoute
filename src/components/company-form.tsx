@@ -4,7 +4,14 @@ import { useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
-import { ChevronLeft, Loader2, Plus, Trash2, X } from "lucide-react";
+import {
+  ChevronLeft,
+  FolderPlus,
+  Loader2,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +28,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { AddressInput } from "@/components/address-input";
+import { GroupNameDialog } from "@/components/group-name-dialog";
 import {
   GatePhotoField,
   type GatePhotoDraft,
@@ -31,7 +39,12 @@ import {
   type CompanyInput,
   type CompanyValues,
 } from "@/lib/validation/company";
-import { deleteCompany, saveCompany } from "@/lib/companies/actions";
+import {
+  createGroup,
+  deleteCompany,
+  saveCompany,
+} from "@/lib/companies/actions";
+import type { GroupLite } from "@/lib/companies/grouping";
 import { gatePhotoPath } from "@/lib/companies/storage";
 import type { CompanyDetail } from "@/lib/companies/queries";
 import {
@@ -47,6 +60,8 @@ type Props = {
   company?: CompanyDetail;
   /** Where to go after saving, from ?returnTo= (CLAUDE.md §5.3). */
   returnTo?: string;
+  /** The rider's groups, for the "Nhóm" picker. */
+  groups: GroupLite[];
 };
 
 function toFormValues(company?: CompanyDetail): CompanyInput {
@@ -59,6 +74,9 @@ function toFormValues(company?: CompanyDetail): CompanyInput {
       note: "",
       isPublic: false,
       gatePhotoPath: null,
+      // "" rather than null: it is the value of the native select's
+      // "no group" option. The schema turns it back into null.
+      groupId: "",
       contacts: [{ contactName: "", phone: "" }],
     };
   }
@@ -70,6 +88,7 @@ function toFormValues(company?: CompanyDetail): CompanyInput {
     note: company.note ?? "",
     isPublic: company.is_public,
     gatePhotoPath: company.gate_photo_path,
+    groupId: company.group_id ?? "",
     contacts: company.company_contacts.length
       ? company.company_contacts.map((c) => ({
           id: c.id,
@@ -80,17 +99,21 @@ function toFormValues(company?: CompanyDetail): CompanyInput {
   };
 }
 
-export function CompanyForm({ company, returnTo }: Props) {
+export function CompanyForm({ company, returnTo, groups }: Props) {
   const router = useRouter();
   const nameId = useId();
   const addressId = useId();
   const noteId = useId();
   const publicId = useId();
   const gatePhotoId = useId();
+  const groupFieldId = useId();
 
   const [serverError, setServerError] = useState<string | null>(null);
   const [duplicateId, setDuplicateId] = useState<string | null>(null);
   const [gatePhoto, setGatePhoto] = useState<GatePhotoDraft>({ kind: "keep" });
+  // Local copy so a group made with "Tạo nhóm" appears without a reload.
+  const [groupList, setGroupList] = useState(groups);
+  const [creatingGroup, setCreatingGroup] = useState(false);
   const [deleting, startDelete] = useTransition();
 
   const isEdit = Boolean(company);
@@ -272,6 +295,57 @@ export function CompanyForm({ company, returnTo }: Props) {
           }}
         />
       </Field>
+
+      <Field
+        id={groupFieldId}
+        label={vi.groups.field}
+        error={errors.groupId?.message}
+      >
+        <div className="flex gap-2">
+          {/* Native select: on a phone it opens the OS picker, which beats
+              any custom dropdown for one-handed use. */}
+          <select
+            id={groupFieldId}
+            className="border-input focus-visible:border-ring focus-visible:ring-ring/50 dark:bg-input/30 h-12 min-w-0 flex-1 rounded-lg border bg-transparent px-2.5 text-base outline-none focus-visible:ring-3 md:text-sm"
+            {...register("groupId")}
+          >
+            <option value="">{vi.groups.none}</option>
+            {groupList.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-12 shrink-0 gap-1.5"
+            onClick={() => setCreatingGroup(true)}
+          >
+            <FolderPlus className="size-4" aria-hidden />
+            {vi.groups.create}
+          </Button>
+        </div>
+        <p className="text-muted-foreground text-xs">{vi.groups.fieldHint}</p>
+      </Field>
+
+      <GroupNameDialog
+        open={creatingGroup}
+        onOpenChange={setCreatingGroup}
+        title={vi.groups.createTitle}
+        onSubmit={async (name) => {
+          const result = await createGroup(name);
+          if (!result.ok) return result;
+          setGroupList((prev) =>
+            [...prev, { id: result.id, name: result.name }].sort((a, b) =>
+              a.name.localeCompare(b.name, "vi"),
+            ),
+          );
+          // File this company in the group just made — why it was made.
+          setValue("groupId", result.id);
+          return { ok: true };
+        }}
+      />
 
       <section className="space-y-3">
         <div>

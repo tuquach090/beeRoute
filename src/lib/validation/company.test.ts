@@ -213,3 +213,18 @@ describe("companySchema — gate photo", () => {
     expect(companySchema.parse(first)).toEqual(first);
   });
 });
+
+describe("companySchema — group", () => {
+  it("treats a missing or blank group as none", () => {
+    expect(companySchema.parse({ ...base, contacts: [] }).groupId).toBe(null);
+    expect(
+      companySchema.parse({ ...base, contacts: [], groupId: "" }).groupId,
+    ).toBe(null);
+  });
+
+  it("keeps a group and re-parses its own output", () => {
+    const first = companySchema.parse({ ...base, contacts: [], groupId: "g1" });
+    expect(first.groupId).toBe("g1");
+    expect(companySchema.parse(first)).toEqual(first);
+  });
+});

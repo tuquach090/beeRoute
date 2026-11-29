@@ -16,20 +16,23 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { GroupSection } from "@/components/group-section";
 import { cn } from "@/lib/utils";
-import { companySearchFields, matchesSearch } from "@/lib/companies/match";
+import { groupCompanies, type GroupLite } from "@/lib/companies/grouping";
 import { vi } from "@/lib/i18n/vi";
 import { useVisualViewport } from "@/lib/use-visual-viewport";
 import type { CompanyWithContacts } from "@/lib/companies/queries";
 
 type Props = {
   companies: CompanyWithContacts[];
+  groups: GroupLite[];
   selectedIds: string[];
   onConfirm: (ids: string[]) => void;
 };
 
 export function CompanyPickerSheet({
   companies,
+  groups,
   selectedIds,
   onConfirm,
 }: Props) {
@@ -40,18 +43,78 @@ export function CompanyPickerSheet({
   const searchRef = useRef<HTMLInputElement>(null);
   const viewport = useVisualViewport();
 
-  // Same matching as the company list: accents optional, every word counts.
-  const results = useMemo(
-    () => companies.filter((c) => matchesSearch(companySearchFields(c), query)),
-    [companies, query],
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
+
+  // Same grouping and matching as the company list: groups first, ungrouped
+  // after, accents optional, every word counts.
+  const grouped = useMemo(
+    () => groupCompanies(companies, groups, query),
+    [companies, groups, query],
   );
+  // An empty group has nothing to pick, so the picker leaves it out.
+  const visibleGroups = grouped.groups.filter((g) => g.companies.length > 0);
+  const resultCount =
+    visibleGroups.reduce((n, g) => n + g.companies.length, 0) +
+    grouped.ungrouped.length;
+  const searching = query.trim() !== "";
 
   function openChange(next: boolean) {
     if (next) {
       setDraft(selectedIds);
       setQuery("");
+      // Open the groups that already hold a chosen stop, so the current
+      // selection is visible without hunting for it.
+      setOpenGroups(
+        new Set(
+          companies
+            .filter((c) => c.group_id && selectedIds.includes(c.id))
+            .map((c) => c.group_id as string),
+        ),
+      );
     }
     setOpen(next);
+  }
+
+  function toggleGroup(id: string) {
+    setOpenGroups((prev) => {
+      const nextSet = new Set(prev);
+      if (nextSet.has(id)) nextSet.delete(id);
+      else nextSet.add(id);
+      return nextSet;
+    });
+  }
+
+  function row(c: CompanyWithContacts) {
+    const checked = draft.includes(c.id);
+    return (
+      <li key={c.id}>
+        <label
+          className={cn(
+            "flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors",
+            checked ? "border-primary bg-tint" : "bg-card hover:bg-muted",
+          )}
+        >
+          <Checkbox
+            checked={checked}
+            onCheckedChange={() => toggle(c.id)}
+            className="mt-0.5"
+          />
+          <span className="min-w-0 flex-1">
+            <span
+              className={cn(
+                "block font-medium",
+                checked ? "text-tint-foreground" : "text-foreground",
+              )}
+            >
+              {c.display_name}
+            </span>
+            <span className="mt-0.5 block text-sm leading-5 text-muted-foreground wrap-anywhere">
+              {c.address}
+            </span>
+          </span>
+        </label>
+      </li>
+    );
   }
 
   function toggle(id: string) {
@@ -127,7 +190,7 @@ export function CompanyPickerSheet({
         </SheetHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
-          {results.length === 0 ? (
+          {resultCount === 0 ? (
             <div className="py-10 text-center">
               <p className="text-sm text-muted-foreground">
                 {companies.length === 0 ? vi.picker.empty : vi.picker.notFound}
@@ -141,42 +204,30 @@ export function CompanyPickerSheet({
             </div>
           ) : (
             <ul className="space-y-2">
-              {results.map((c) => {
-                const checked = draft.includes(c.id);
+              {visibleGroups.map(({ group, companies: members }) => {
+                const picked = members.filter((c) =>
+                  draft.includes(c.id),
+                ).length;
                 return (
-                  <li key={c.id}>
-                    <label
-                      className={cn(
-                        "flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors",
-                        checked
-                          ? "border-primary bg-tint"
-                          : "bg-card hover:bg-muted",
-                      )}
-                    >
-                      <Checkbox
-                        checked={checked}
-                        onCheckedChange={() => toggle(c.id)}
-                        className="mt-0.5"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span
-                          className={cn(
-                            "block font-medium",
-                            checked
-                              ? "text-tint-foreground"
-                              : "text-foreground",
-                          )}
-                        >
-                          {c.display_name}
+                  <GroupSection
+                    key={group.id}
+                    name={group.name}
+                    count={members.length}
+                    open={searching || openGroups.has(group.id)}
+                    onToggle={() => toggleGroup(group.id)}
+                    actions={
+                      picked > 0 && (
+                        <span className="bg-tint text-tint-foreground tnum mr-2 shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold">
+                          {vi.picker.pickedInGroup(picked)}
                         </span>
-                        <span className="mt-0.5 block text-sm leading-5 text-muted-foreground wrap-anywhere">
-                          {c.address}
-                        </span>
-                      </span>
-                    </label>
-                  </li>
+                      )
+                    }
+                  >
+                    {members.map(row)}
+                  </GroupSection>
                 );
               })}
+              {grouped.ungrouped.map(row)}
             </ul>
           )}
         </div>

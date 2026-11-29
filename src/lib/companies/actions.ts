@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { companySchema } from "@/lib/validation/company";
+import { groupNameSchema } from "@/lib/validation/group";
 import { PHOTO_BUCKET } from "@/lib/trips/storage";
 import { vi } from "@/lib/i18n/vi";
 import { findDuplicateName } from "./match";
@@ -104,22 +105,32 @@ export async function saveCompany(
   if (error) return { ok: false, message: error.message };
   const id = data as string;
 
-  // A separate statement rather than a new save_company parameter: changing
-  // that signature means a second definition of the function (CLAUDE.md
-  // §3.8). The cost is that the two writes are not one transaction.
-  if (v.gatePhotoPath !== previousPhoto) {
-    const { error: photoError } = await supabase
-      .from("companies")
-      .update({ gate_photo_path: v.gatePhotoPath })
-      .eq("id", id);
+  // Group and gate photo go in a separate statement rather than as new
+  // save_company parameters: changing that signature means a second
+  // definition of the function (CLAUDE.md §3.8). The cost is that the two
+  // writes are not one transaction.
+  const photoChanged = v.gatePhotoPath !== previousPhoto;
+  const { error: extraError } = await supabase
+    .from("companies")
+    .update({
+      group_id: v.groupId,
+      ...(photoChanged ? { gate_photo_path: v.gatePhotoPath } : {}),
+    })
+    .eq("id", id);
 
-    if (photoError) {
-      return {
-        ok: false,
-        message: `Đã lưu công ty nhưng chưa lưu được ảnh mã vào cổng: ${photoError.message}`,
-      };
-    }
+  if (extraError) {
+    return {
+      ok: false,
+      // 23503: the composite foreign key refused the group — deleted in the
+      // meantime, or not this user's.
+      message:
+        extraError.code === "23503"
+          ? vi.groups.gone
+          : vi.companyForm.savedButExtraFailed(extraError.message),
+    };
+  }
 
+  if (photoChanged) {
     // Row first, file second here, unlike deletes: the replaced file must
     // outlive the row that pointed at it, or a failed update above would
     // leave the company showing a broken image. A failure now only orphans
@@ -164,6 +175,99 @@ export async function deleteCompany(
   revalidatePath("/companies");
   revalidatePath("/");
 
+  return { ok: true };
+}
+
+type GroupResult =
+  { ok: true; id: string; name: string } | { ok: false; message: string };
+
+/** Postgres' unique-violation code: the name is taken (case ignored). */
+const UNIQUE_VIOLATION = "23505";
+
+/**
+ * Creates a group and hands it back, so the caller can select it at once —
+ * the "tạo nhanh" buttons on the list and in the company form.
+ */
+export async function createGroup(raw: unknown): Promise<GroupResult> {
+  const parsed = groupNameSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "" };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("company_groups")
+    .insert({ name: parsed.data })
+    .select("id, name")
+    .single();
+
+  if (error) {
+    return {
+      ok: false,
+      message:
+        error.code === UNIQUE_VIOLATION
+          ? vi.groups.duplicate(parsed.data)
+          : error.message,
+    };
+  }
+
+  revalidatePath("/companies");
+  revalidatePath("/");
+  return { ok: true, id: data.id, name: data.name };
+}
+
+export async function renameGroup(
+  groupId: string,
+  raw: unknown,
+): Promise<GroupResult> {
+  const parsed = groupNameSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "" };
+  }
+
+  const supabase = await createClient();
+  // RLS limits the update to the owner; no row back means not found or not
+  // theirs, which reads the same to the user.
+  const { data, error } = await supabase
+    .from("company_groups")
+    .update({ name: parsed.data })
+    .eq("id", groupId)
+    .select("id, name")
+    .maybeSingle();
+
+  if (error) {
+    return {
+      ok: false,
+      message:
+        error.code === UNIQUE_VIOLATION
+          ? vi.groups.duplicate(parsed.data)
+          : error.message,
+    };
+  }
+  if (!data) return { ok: false, message: vi.groups.gone };
+
+  revalidatePath("/companies");
+  revalidatePath("/");
+  return { ok: true, id: data.id, name: data.name };
+}
+
+/**
+ * Deletes a group. Its companies are NOT deleted: the foreign key sets their
+ * group_id back to null and they show up ungrouped.
+ */
+export async function deleteGroup(
+  groupId: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("company_groups")
+    .delete()
+    .eq("id", groupId);
+
+  if (error) return { ok: false, message: error.message };
+
+  revalidatePath("/companies");
+  revalidatePath("/");
   return { ok: true };
 }
 

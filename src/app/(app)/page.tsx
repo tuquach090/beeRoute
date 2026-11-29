@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RouteForm } from "@/components/route-form";
-import { listOwnCompanies } from "@/lib/companies/queries";
+import { listOwnCompanies, listOwnGroups } from "@/lib/companies/queries";
 import { getSettings } from "@/lib/settings/queries";
 import { vi } from "@/lib/i18n/vi";
 import type { TripSlot } from "@/types/database";
@@ -8,8 +8,9 @@ import type { TripSlot } from "@/types/database";
 export const metadata: Metadata = { title: vi.route.title };
 
 export default async function RoutePage({ searchParams }: PageProps<"/">) {
-  const [companies, settings] = await Promise.all([
+  const [companies, groups, settings] = await Promise.all([
     listOwnCompanies(),
+    listOwnGroups(),
     getSettings(),
   ]);
 
@@ -29,6 +30,7 @@ export default async function RoutePage({ searchParams }: PageProps<"/">) {
   return (
     <RouteForm
       companies={companies}
+      groups={groups}
       addedId={addedId}
       presetDate={presetDate}
       presetSlot={presetSlot}
