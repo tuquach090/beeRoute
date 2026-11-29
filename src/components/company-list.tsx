@@ -427,7 +427,6 @@ export function CompanyList({
           key={editing.id}
           group={editing}
           companies={companies}
-          groups={groups}
           onClose={() => setEditing(null)}
           onSaved={() => groupSaved(editing.id)}
         />

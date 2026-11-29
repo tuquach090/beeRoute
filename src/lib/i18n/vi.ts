@@ -149,9 +149,9 @@ export const vi = {
     edit: "Sửa nhóm",
     editTitle: "Sửa nhóm",
     editHint:
-      "Tick để thêm công ty vào nhóm, bỏ tick để đưa ra ngoài. Mỗi công ty chỉ ở một nhóm: tick công ty đang ở nhóm khác là chuyển nó sang đây.",
-    inOtherGroup: (name: string) => `Đang ở nhóm ${name}`,
-    movingFrom: (name: string) => `Sẽ chuyển từ nhóm ${name} sang đây`,
+      "Tick để thêm công ty vào nhóm, bỏ tick để đưa ra ngoài. Chỉ hiện công ty chưa có nhóm; công ty đã ở nhóm khác không hiện ở đây.",
+    noCandidates:
+      "Nhóm chưa có công ty nào và cũng không còn công ty lẻ nào để thêm.",
     saveMembers: (n: number) => `Lưu (${n} công ty)`,
     delete: "Xoá nhóm",
     name: "Tên nhóm",

@@ -220,8 +220,9 @@ export async function createGroup(raw: unknown): Promise<GroupResult> {
 
 /**
  * Saves the group editor: the group's name and exactly which companies are in
- * it. Ticking a company that sits in another group moves it here — a company
- * belongs to at most one group. Unticking one leaves it ungrouped, not deleted.
+ * it. Only companies in no group can join: a company sits in one group, and
+ * one already filed elsewhere stays there (the editor does not offer it).
+ * Unticking leaves a company ungrouped, not deleted.
  *
  * Who joins and who leaves is worked out against the members as they are now
  * in the database, not as the browser last saw them.
@@ -286,13 +287,15 @@ export async function updateGroup(
     if (error) return { ok: false, message: error.message };
   }
 
-  // RLS only lets the owner touch their own companies, and the composite
-  // foreign key refuses a group of another owner, so a forged id is inert.
+  // Only companies still in no group are taken, so a stale screen or a
+  // forged id cannot pull a company out of another group. RLS limits this to
+  // the owner's companies, and the composite foreign key to their own groups.
   if (add.length > 0) {
     const { error } = await supabase
       .from("companies")
       .update({ group_id: groupId })
-      .in("id", add);
+      .in("id", add)
+      .is("group_id", null);
     if (error) return { ok: false, message: error.message };
   }
 

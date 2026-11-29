@@ -155,14 +155,20 @@ và nút **"Mở trên Google Maps"**.
   tự chữ cái tiếng Việt ("Đ" đứng sau "D", không phải sau "Z"). Nút **Tạo nhóm** ở
   đầu danh sách và trong form công ty. Mỗi nhóm có hai nút trên đầu: **✏️ Sửa nhóm**
   mở màn hình toàn màn hình (như bảng chọn ở trang tối ưu) để đổi tên **và thêm/bớt
-  công ty** bằng checkbox — tick công ty đang ở nhóm khác là chuyển nó sang, bỏ tick
-  là đưa ra ngoài; danh sách xếp thành viên trước và không nhảy chỗ khi tick. **🗑
+  công ty** bằng checkbox. Danh sách chỉ gồm **thành viên của nhóm (đã tick) và công
+  ty chưa có nhóm**; công ty đã ở nhóm khác **không hiện** — mỗi công ty một nhóm,
+  chủ dự án không muốn kéo nó từ nhóm khác sang (server cũng chỉ nhận công ty đang
+  chưa có nhóm). Bỏ tick là đưa ra ngoài; thành viên xếp trước, không nhảy chỗ khi tick. **🗑
   Xoá nhóm** thì công ty trong đó **ra ngoài thành công ty lẻ, không bị xoá**.
   Đang tìm thì nhóm nào có kết quả tự xổ ra, nhóm không có kết quả bị ẩn; gõ đúng
   tên nhóm thì ra cả nhóm. Không tìm thì nhóm rỗng vẫn hiện, kẻo vừa tạo xong đã
   không thấy đâu. Bảng chọn ở trang tối ưu xổ theo nhóm y vậy (ẩn nhóm rỗng, tự mở
   sẵn nhóm đang có công ty được chọn), nhưng **vẫn tick từng công ty** — chủ dự án
   không muốn tick cả nhóm một lần. Logic ở `src/lib/companies/grouping.ts`.
+  **Thẻ nhóm phải nổi hơn thẻ công ty**: đầu thẻ nền `tint` chữ `tint-foreground`,
+  vạch `primary` dày bên trái, biểu tượng thư mục trong ô `primary` đặc
+  (`src/components/group-section.tsx`). Huy hiệu trên đầu nhóm vì thế dùng nền
+  `primary` đặc, không dùng `tint` kẻo chìm.
 - **Tìm kiếm** ở đầu danh sách (dính dưới thanh đầu trang khi cuộn): tìm theo tên,
   địa chỉ, tên người liên hệ, số điện thoại; **không cần gõ dấu** ("dai hoa" ra
   "Đại Hoa"); mọi từ phải có mặt nhưng không cần đúng thứ tự. Bảng chọn công ty ở

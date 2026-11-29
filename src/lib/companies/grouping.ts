@@ -80,15 +80,19 @@ export function membershipChanges(
 }
 
 /**
- * Order for the group editor's checklist: the group's members first, then
- * everyone else, each by name. Decided once when the editor opens, so a row
- * does not jump away from the thumb the moment it is ticked.
+ * The group editor's checklist: the group's own members first, then the
+ * companies in no group, each by name. Companies already in ANOTHER group are
+ * left out — a company sits in one group only, and the rider wants that
+ * settled where it is, not stolen from here (29/11/2026).
+ *
+ * Decided once when the editor opens, so a row does not jump away from the
+ * thumb the moment it is ticked.
  */
 export function orderForGroupEditor<
   T extends { group_id: string | null; display_name: string },
 >(companies: T[], groupId: string): T[] {
   const byName = (a: T, b: T) => byVi(a.display_name, b.display_name);
   const inGroup = companies.filter((c) => c.group_id === groupId).sort(byName);
-  const others = companies.filter((c) => c.group_id !== groupId).sort(byName);
-  return [...inGroup, ...others];
+  const free = companies.filter((c) => c.group_id === null).sort(byName);
+  return [...inGroup, ...free];
 }

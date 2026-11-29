@@ -98,8 +98,14 @@ describe("membershipChanges", () => {
 });
 
 describe("orderForGroupEditor", () => {
-  it("lists the group's members first, then the rest, each by name", () => {
+  it("lists the group's members first, then ungrouped companies, by name", () => {
     const order = orderForGroupEditor(companies, "bd").map((c) => c.id);
-    expect(order).toEqual(["dai", "kisoo", "lone", "craft", "delta"]);
+    expect(order).toEqual(["dai", "kisoo", "lone", "craft"]);
+  });
+
+  it("leaves out companies that belong to another group", () => {
+    const order = orderForGroupEditor(companies, "bd").map((c) => c.id);
+    // Delta sits in Thủ Đức; it must not be offered here.
+    expect(order).not.toContain("delta");
   });
 });

@@ -26,8 +26,9 @@ import type { CompanyWithContacts } from "@/lib/companies/queries";
 
 /**
  * Edits one group: its name, and which companies are in it. A checklist of
- * every company, ticked when it belongs here; ticking one from another group
- * moves it, unticking leaves it ungrouped.
+ * the group's members (ticked) and the companies in no group; ticking adds,
+ * unticking leaves the company ungrouped. Companies in another group are not
+ * offered — see orderForGroupEditor.
  *
  * Full screen from the top, like the route picker, so the search box is not
  * under the keyboard. Mount it with a `key` per group: its state starts from
@@ -36,13 +37,11 @@ import type { CompanyWithContacts } from "@/lib/companies/queries";
 export function GroupEditSheet({
   group,
   companies,
-  groups,
   onClose,
   onSaved,
 }: {
   group: GroupLite;
   companies: CompanyWithContacts[];
-  groups: GroupLite[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -65,7 +64,6 @@ export function GroupEditSheet({
     () => ordered.filter((c) => matchesSearch(companySearchFields(c), query)),
     [ordered, query],
   );
-  const groupName = new Map(groups.map((g) => [g.id, g.name]));
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -181,16 +179,12 @@ export function GroupEditSheet({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
           {shown.length === 0 ? (
             <p className="text-muted-foreground py-10 text-center text-sm">
-              {companies.length === 0 ? vi.picker.empty : vi.companies.notFound}
+              {query.trim() ? vi.companies.notFound : vi.groups.noCandidates}
             </p>
           ) : (
             <ul className="space-y-2">
               {shown.map((c) => {
                 const checked = selected.has(c.id);
-                const elsewhere =
-                  c.group_id && c.group_id !== group.id
-                    ? groupName.get(c.group_id)
-                    : undefined;
                 return (
                   <li key={c.id}>
                     <label
@@ -220,13 +214,6 @@ export function GroupEditSheet({
                         <span className="text-muted-foreground mt-0.5 block text-sm leading-5 wrap-anywhere">
                           {c.address}
                         </span>
-                        {elsewhere && (
-                          <span className="text-muted-foreground mt-1 block text-xs font-medium">
-                            {checked
-                              ? vi.groups.movingFrom(elsewhere)
-                              : vi.groups.inOtherGroup(elsewhere)}
-                          </span>
-                        )}
                       </span>
                     </label>
                   </li>

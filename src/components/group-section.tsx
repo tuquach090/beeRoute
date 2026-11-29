@@ -31,25 +31,33 @@ export function GroupSection({
   const bodyId = useId();
 
   return (
-    <li className="bg-card rounded-xl border">
-      <div className="flex items-center gap-1 pr-1">
+    // Tinted header, a thick brand edge on the left and a solid folder badge,
+    // so a group reads apart from the plain white company cards beside it.
+    // tint-foreground on tint is in check:contrast for both themes.
+    <li className="border-primary/30 border-l-primary bg-card overflow-hidden rounded-xl border border-l-4">
+      <div className="bg-tint text-tint-foreground flex items-center gap-1 pr-1">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={bodyId}
-          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-xl px-4 py-3 text-left"
+          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left"
         >
-          <Folder className="text-primary size-5 shrink-0" aria-hidden />
+          <span
+            className="bg-primary text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-lg"
+            aria-hidden
+          >
+            <Folder className="size-5" />
+          </span>
           <span className="min-w-0 flex-1">
-            <span className="block font-semibold wrap-anywhere">{name}</span>
-            <span className="text-muted-foreground tnum block text-xs">
+            <span className="block font-bold wrap-anywhere">{name}</span>
+            <span className="tnum block text-xs font-medium">
               {vi.groups.count(count)}
             </span>
           </span>
           <ChevronDown
             className={cn(
-              "text-muted-foreground size-5 shrink-0 transition-transform",
+              "size-5 shrink-0 transition-transform",
               open && "rotate-180",
             )}
             aria-hidden
@@ -59,7 +67,7 @@ export function GroupSection({
       </div>
 
       {open && (
-        <div id={bodyId} className="border-t p-2">
+        <div id={bodyId} className="border-primary/20 border-t p-2">
           {count === 0 ? (
             <p className="text-muted-foreground px-2 py-3 text-sm">
               {vi.groups.empty}

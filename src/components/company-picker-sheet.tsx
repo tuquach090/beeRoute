@@ -217,7 +217,9 @@ export function CompanyPickerSheet({
                     onToggle={() => toggleGroup(group.id)}
                     actions={
                       picked > 0 && (
-                        <span className="bg-tint text-tint-foreground tnum mr-2 shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold">
+                        // Solid, because the group header behind it is
+                        // already the tint colour.
+                        <span className="bg-primary text-primary-foreground tnum mr-2 shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold">
                           {vi.picker.pickedInGroup(picked)}
                         </span>
                       )
