@@ -4,37 +4,46 @@
 
 <h1 align="center">BeeRoute</h1>
 
-<p align="center"><b>Tối ưu tuyến giao hàng</b> — cho người chạy xe máy, dùng một tay trên điện thoại.</p>
+<p align="center"><b>Ứng dụng web tối ưu tuyến giao hàng cho shipper xe máy</b></p>
 
 ---
 
-Chọn các điểm cần giao, bấm **Tối ưu tuyến**: BeeRoute xếp thứ tự **gần trước, xa
-sau** rồi mở thẳng tuyến đó trên Google Maps. Giao xong, chuyến được lưu lại kèm ảnh
-chứng từ để tra cứu theo ngày. App được làm cho một shipper ở TP.HCM dùng hằng ngày.
+BeeRoute sắp xếp thứ tự các điểm giao theo kiểu **gần trước, xa sau**, mở cả tuyến
+trên Google Maps chỉ với một lần bấm, và lưu lịch sử chuyến kèm ảnh chứng từ. Thiết
+kế mobile-first cho thao tác một tay ngoài đường. **Đang chạy production và được dùng
+thật hằng ngày.**
 
 ## Tính năng
 
 - **Xếp tuyến** từ GPS, link Google Maps hoặc điểm xuất phát mặc định; mở cả tuyến
   hay từng điểm trên Google Maps.
 - **Danh bạ công ty**: thêm bằng cách dán link Google Maps, nhiều người liên hệ, ảnh
-  mã vào cổng, gom nhóm, gộp công ty trùng, tìm không cần gõ dấu ("kho tan binh" ra
-  "Kho Tân Bình").
+  mã vào cổng, gom nhóm, gộp bản ghi trùng, tìm kiếm không cần gõ dấu.
 - **Lịch chuyến**: lưu theo ngày và buổi, đánh dấu đã giao, lấy mẫu, chụp ảnh chứng
   từ ngay trong app; lịch tháng đánh dấu chuyến đi tỉnh xa và ngày có lấy mẫu.
 
-## Lựa chọn có chủ ý
+## Điểm kỹ thuật nổi bật
 
-- **Không bản đồ trong app, không dịch vụ tra địa chỉ** — Google Maps lo dẫn đường,
-  toạ độ lấy thẳng từ link Maps người dùng dán vào.
-- **Gần trước, xa sau thay vì "ngắn nhất"** — thứ tự ngắn nhất trên giấy hay bắt
-  chạy ra điểm xa nhất rồi giao ngược về; cách đơn giản này đoán trước được từ yên xe.
-- **Dữ liệu ai người nấy thấy** — Row Level Security trên mọi bảng, ảnh chứng từ
-  trong bucket private.
+- **Thuật toán xếp tuyến** viết thuần TypeScript, có test. Đã thử duyệt toàn bộ hoán
+  vị, 2-opt và dữ liệu đường thật (OSRM, Valhalla), rồi chọn nearest-neighbor dựa
+  trên phản hồi từ người dùng thật: kết quả dễ đoán trước và sát cách chạy ngoài đường.
+- **Bảo mật dữ liệu ở tầng database**: Row Level Security trên mọi bảng, khoá ngoại
+  ghép chặn gán chéo dữ liệu giữa người dùng, ảnh chứng từ trong bucket private đọc
+  bằng signed URL có hạn.
+- **Không phụ thuộc API bản đồ trả phí**: toạ độ được đọc thẳng từ link Google Maps
+  bằng regex ngay trên trình duyệt.
+- **Tối ưu hiệu năng**: phát hiện server và database nằm ở hai châu lục khác nhau,
+  chuyển cả hai về Singapore và di chuyển toàn bộ dữ liệu, ảnh sang hạ tầng mới mà
+  không mất bản ghi nào.
+- **Ảnh nén phía client** bằng Canvas rồi tải thẳng lên Storage, không đi qua server.
+- **UX cho điện thoại**: màn hình chọn bám theo visual viewport để bàn phím không
+  che nội dung; kiểm tra tương phản WCAG tự động cho cả giao diện sáng và tối.
+- **Schema quản lý bằng migration**, logic nghiệp vụ phủ hơn 200 test với vitest.
 
 ## Công nghệ
 
-Next.js 16 · TypeScript · Tailwind CSS v4 · shadcn/ui · Supabase (Postgres, Auth,
-Storage) · vitest · Vercel
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · shadcn/ui ·
+Supabase (Postgres, Auth, Storage) · vitest · Vercel
 
 ## Tài liệu
 
