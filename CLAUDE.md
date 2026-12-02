@@ -563,7 +563,7 @@ src/
 middleware.ts
 supabase/migrations/
 scripts/check-contrast.mjs
-docs/design.md  docs/database.md
+docs/design.md  docs/database.md  docs/setup.md
 ```
 
 ## 11. Biến môi trường (`.env.example`)
@@ -578,7 +578,8 @@ Chỉ hai biến. Không có key nào khác vì Supabase là dịch vụ ngoài 
 Chỉ dùng key **anon public**. Key `service_role` bỏ qua mọi RLS — không bao giờ đặt vào
 biến có tiền tố `NEXT_PUBLIC_`.
 
-Cấu hình Google OAuth và các bước deploy: xem **[README.md](README.md)**.
+Cấu hình Supabase, Google OAuth và các bước deploy: xem **[docs/setup.md](docs/setup.md)**.
+README là phần giới thiệu dự án cho người ghé repo, không phải hướng dẫn cài đặt.
 
 ## 12. Chưa làm (để sau)
 

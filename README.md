@@ -1,151 +1,101 @@
-# BeeRoute
+<p align="center">
+  <img src="public/brand/BeeRoute-192.png" alt="" width="96" height="96">
+</p>
 
-Sắp xếp thứ tự các điểm giao theo kiểu gần trước, xa sau, rồi mở tuyến đã
-tối ưu trên Google Maps.
+<h1 align="center">BeeRoute</h1>
 
-Next.js (App Router) · TypeScript · Tailwind CSS v4 · shadcn/ui · Supabase
+<p align="center"><b>Tối ưu tuyến giao hàng</b> — cho người chạy xe máy, dùng một tay, ngay ngoài đường.</p>
 
 ---
 
-## Chạy dự án
+Mỗi sáng một shipper ở TP.HCM nhận 5–10 điểm giao và phải tự nghĩ xem đi điểm nào
+trước. BeeRoute làm việc đó: chọn các công ty cần giao, bấm **Tối ưu tuyến**, app
+xếp thứ tự **gần trước, xa sau**, rồi mở thẳng tuyến đó trên Google Maps để chạy.
+Giao xong, chuyến được lưu lại kèm ảnh phiếu, để tra cứu theo ngày.
 
-```bash
-npm install
-cp .env.example .env.local   # rồi điền giá trị, xem bên dưới
-npm run dev
-```
+BeeRoute ra đời để chính người viết nó dùng hằng ngày — hai chuyến mỗi ngày, trên
+điện thoại. Mọi quyết định giao diện đều xuất phát từ đó: nút to, đặt ở dưới đáy
+màn hình cho ngón cái, chữ đọc được ngoài nắng.
 
-Mở http://localhost:3000 — chưa đăng nhập sẽ tự chuyển về `/login`.
+## Làm được gì
 
-| Lệnh | Việc |
+**Xếp tuyến**
+- Điểm xuất phát lấy từ GPS lúc bấm, từ link Google Maps, hoặc tự điền sẵn điểm
+  mặc định (thường là kho) đặt trong Cài đặt.
+- Xếp thứ tự gần trước, xa sau: từ điểm xuất phát tới điểm gần nhất, rồi luôn tới
+  điểm gần điểm vừa giao nhất.
+- Mở cả tuyến trên Google Maps bằng một nút, tự chia chặng khi quá giới hạn điểm
+  dừng của Maps; hoặc mở từng điểm một.
+- Hiện khoảng cách từng chặng, số điện thoại bấm là gọi, và ghi chú của từng nơi.
+
+**Danh bạ công ty**
+- Thêm công ty bằng cách **dán link Google Maps** — tên và toạ độ lấy thẳng từ link.
+- Nhiều người liên hệ mỗi nơi, ghi chú việc cần làm khi tới, và một ảnh **mã vào cổng**.
+- Gom công ty thành **nhóm** (theo khu vực, theo tuyến), xổ ra như ngăn kéo.
+- Tìm **không cần gõ dấu** — "dai hoa" ra "Đại Hoa" — theo tên, địa chỉ, người liên
+  hệ hay số điện thoại.
+- **Gộp công ty trùng** thành một, kéo theo cả liên hệ, ghi chú và lịch sử chuyến.
+
+**Lịch chuyến**
+- Lưu mỗi tuyến thành một chuyến theo ngày, buổi sáng hoặc chiều.
+- Đánh dấu đã giao từng điểm (tự ghi giờ), có lấy mẫu hay không, ghi chú giao hàng.
+- Chụp ảnh chứng từ ngay trong app — đơn hàng, biên nhận, phiếu xuất kho, mẫu — ảnh
+  tự nén trước khi tải lên.
+- Lịch tháng đánh dấu bằng màu ngày nào có chuyến, chuyến **đi tỉnh xa**, ngày có
+  **lấy mẫu**.
+
+Và: giao diện sáng / tối, đăng nhập bằng Google.
+
+## Vài lựa chọn có chủ ý
+
+**Không có bản đồ trong app.** Google Maps đã làm việc dẫn đường tốt hơn bất cứ thứ
+gì tự dựng. BeeRoute chỉ lo phần Maps không làm: thứ tự các điểm, và mọi thứ cần
+biết khi đứng trước cổng.
+
+**Không dùng dịch vụ tra địa chỉ.** Người dùng vốn tìm địa điểm trên Google Maps
+trước rồi mới thêm vào app, mà link Maps đã chứa sẵn cả tên lẫn toạ độ chính xác.
+Một bộ tra địa chỉ thứ hai chỉ tạo thêm cơ hội để hai bên lệch nhau — và nó từng xảy
+ra: tra ngược toạ độ một xưởng may ra tên một trường học gần đó, rồi cái tên sai ấy
+dẫn tài xế đi lạc. Giờ app đọc link bằng regex, ngay trên trình duyệt, không gọi
+mạng.
+
+**Gần trước, xa sau — không phải "ngắn nhất".** Bản đầu tìm thứ tự có tổng quãng
+đường ngắn nhất, rồi thêm cả luật ưu tiên giao bên phải đường. Thử với tuyến thật
+thì thứ tự "ngắn nhất trên giấy" hay bắt chạy thẳng ra điểm xa nhất rồi giao ngược
+về, bên trái đường, chờ đèn qua đường lớn mãi. Dữ liệu đường thật (OSRM, Valhalla)
+cũng không xếp ra cách người chạy thật đi. Nên thuật toán giờ cố ý đơn giản: mỗi
+bước chỉ nhìn một chặng tới, và chính vì thế mà **đoán trước được từ yên xe**.
+Khoảng cách là đường chim bay, chỉ dùng để xếp thứ tự; quãng đường thật do Google
+Maps tính.
+
+**Dữ liệu của ai người nấy thấy.** Mọi bảng đều bật Row Level Security. Lịch sử
+chuyến và ảnh chứng từ — có tên khách, có chữ ký — chỉ chủ tài khoản đọc được; ảnh
+nằm trong bucket private, mở bằng link có hạn một giờ.
+
+## Công nghệ
+
+| Phần | Dùng |
 |---|---|
-| `npm run dev` | Dev server |
-| `npm run build` | Build production |
-| `npm start` | Chạy bản đã build |
-| `npm run lint` | ESLint |
-| `npm run format` | Prettier, ghi đè file |
-| `npm run format:check` | Prettier, chỉ kiểm tra |
-| `npm run check:contrast` | Kiểm tra tương phản màu đạt WCAG |
+| Giao diện | Next.js 16 (App Router), React 19, TypeScript strict |
+| Style | Tailwind CSS v4, shadcn/ui, font Be Vietnam Pro |
+| Dữ liệu | Supabase — Postgres, Row Level Security, Auth (Google), Storage |
+| Form | react-hook-form + zod |
+| Test | vitest cho toàn bộ logic thuần: xếp tuyến, đọc link Maps, tạo link Maps, ngày giờ VN, nén ảnh, tìm kiếm, gom nhóm |
+| Deploy | Vercel + Supabase, cùng đặt ở Singapore |
 
-> **Không có `.env.local` thì app sẽ báo lỗi ngay.** Đó là cố ý — thà hỏng lúc
-> khởi động còn hơn chạy được rồi mới lặng lẽ sai khi gọi database.
+Supabase là dịch vụ ngoài duy nhất. Không API key bản đồ, không dịch vụ tra địa chỉ.
 
----
+## Trạng thái
 
-## Thiết lập Supabase
-
-Làm một lần. Khoảng 10 phút.
-
-### 1. Tạo project
-
-1. Vào https://supabase.com → **New project**.
-2. Chọn region **Southeast Asia (Singapore)** cho gần TP.HCM.
-3. Đặt mật khẩu database và **lưu lại** — Supabase không cho xem lại.
-
-### 2. Lấy key cho `.env.local`
-
-**Project Settings → API**, chép hai giá trị:
-
-```
-NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon public key>
-```
-
-Chỉ cần hai biến này. App không gọi dịch vụ bản đồ nào khác — vị trí lấy từ
-link Google Maps bạn dán vào.
-
-Chỉ dùng key **anon public**. Key `service_role` bỏ qua mọi quy tắc RLS, không
-bao giờ đưa vào file có tiền tố `NEXT_PUBLIC_` (Next sẽ nhúng thẳng vào
-JavaScript gửi xuống trình duyệt).
-
-### 3. Chạy migration
-
-Cách nhanh: **SQL Editor → New query**, dán toàn bộ nội dung
-`supabase/migrations/20261018000001_init.sql` rồi **Run**.
-
-Cách dùng CLI (nếu sau này muốn quản lý migration tử tế hơn):
-
-```bash
-npx supabase link --project-ref <project-ref>
-npx supabase db push
-```
-
-Kiểm tra: **Table Editor** phải thấy 3 bảng `profiles`, `companies`,
-`company_contacts`, và cột **RLS enabled** đều bật.
-
-### 3b. Kiểm tra bucket ảnh
-
-Migration `20261025000002_delivery_photos_bucket.sql` tạo bucket `delivery-photos` và
-các policy. Vào **Storage** xem bucket đã có và đang ở chế độ **private** chưa.
-
-Nếu migration báo lỗi quyền ở phần `create policy ... on storage.objects` — bảng đó
-thuộc `supabase_storage_admin`, một số project không cho đụng từ SQL thường — thì tạo
-tay 4 policy trong **Storage → Policies** cho bucket `delivery-photos`, mỗi policy một
-thao tác (select/insert/update/delete), cùng một điều kiện:
-
-```sql
-bucket_id = 'delivery-photos'
-and (storage.foldername(name))[1] = auth.uid()::text
-```
-
-### 4. Bật đăng nhập Google
-
-**a) Google Cloud Console** — https://console.cloud.google.com
-
-1. Tạo project (hoặc chọn project có sẵn).
-2. **APIs & Services → OAuth consent screen**: chọn **External**, điền tên app
-   và email. Ở phần **Test users**, thêm email Gmail của bạn — nếu không, app ở
-   chế độ Testing sẽ từ chối đăng nhập.
-3. **Credentials → Create credentials → OAuth client ID**, loại **Web application**.
-4. **Authorized redirect URIs** — thêm đúng URI này:
-
-   ```
-   https://<project-ref>.supabase.co/auth/v1/callback
-   ```
-
-   Đây là callback của **Supabase**, không phải của app. Người ta hay nhầm chỗ này.
-
-5. Chép **Client ID** và **Client secret**.
-
-**b) Supabase Dashboard**
-
-1. **Authentication → Providers → Google**: bật lên, dán Client ID + Client secret, **Save**.
-2. **Authentication → URL Configuration**:
-   - **Site URL**: `http://localhost:3000` (khi deploy thì đổi thành domain thật)
-   - **Redirect URLs**: thêm cả hai dòng
-     ```
-     http://localhost:3000/**
-     https://<domain-khi-deploy>/**
-     ```
-
-### 5. Thử
-
-```bash
-npm run dev
-```
-
-Vào http://localhost:3000 → bị đẩy về `/login` → bấm **Đăng nhập bằng Google** →
-chọn tài khoản → quay lại trang chính, góc phải header hiện ảnh đại diện.
-
-Vào **Table Editor → profiles**, phải thấy một dòng vừa được tạo tự động.
-
----
-
-## Khi deploy lên Vercel
-
-1. Thêm `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_ANON_KEY` vào
-   **Environment Variables** của project.
-2. Quay lại Supabase → **Authentication → URL Configuration**, đổi **Site URL**
-   thành domain thật và thêm `https://<domain>/**` vào Redirect URLs.
-
-Không cần sửa gì trong Google Cloud Console — redirect URI vẫn trỏ về Supabase.
-
----
+MVP cho một người dùng thật, đang chạy hằng ngày. Chưa làm nhiều tài khoản dùng
+chung, chưa có thống kê, chưa dùng được offline — danh sách đầy đủ những gì để sau
+nằm ở mục 12 của [CLAUDE.md](CLAUDE.md).
 
 ## Tài liệu
 
 | File | Nội dung |
 |---|---|
-| [CLAUDE.md](CLAUDE.md) | Đặc tả dự án và quy tắc làm việc |
+| [docs/setup.md](docs/setup.md) | Chạy trên máy, tạo Supabase, bật đăng nhập Google, deploy Vercel |
 | [docs/design.md](docs/design.md) | Quyết định thiết kế, bảng màu, design tokens |
-| [docs/database.md](docs/database.md) | Schema, RLS, và ý nghĩa cờ `is_public` |
+| [docs/database.md](docs/database.md) | Schema, RLS, và lý do đằng sau từng bảng |
+| [CLAUDE.md](CLAUDE.md) | Đặc tả đầy đủ và quy tắc làm việc trên codebase |
