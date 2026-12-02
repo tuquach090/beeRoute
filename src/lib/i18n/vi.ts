@@ -86,6 +86,11 @@ export const vi = {
     /** Only old trips still carry an end point; new routes stop at the last drop. */
     endLabel: "Kết thúc",
     totalDistance: "Tổng quãng đường",
+    roadDistanceNote:
+      "Khoảng cách theo đường ô tô (OSRM). Thứ tự được chọn để tổng quãng đường ngắn nhất, có tính cả quãng quay về điểm xuất phát. Đường đi thật do Google Maps dẫn.",
+    roadFallback:
+      "Không lấy được khoảng cách đường thật nên đã xếp theo kiểu gần trước, xa sau.",
+    fetchingRoad: "Đang lấy khoảng cách đường thật…",
     straightLineNote:
       "Khoảng cách đường chim bay, chỉ dùng để sắp thứ tự. Đường đi thật do Google Maps tính.",
     openInMaps: "Mở cả tuyến trên Google Maps",

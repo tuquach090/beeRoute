@@ -1,4 +1,5 @@
 import { buildDistanceMatrix } from "./haversine";
+import { sortStopsNearestNeighbor } from "./nearest-neighbor";
 import type { OptimizeInput, OptimizeResult, Stop } from "./types";
 
 /**
@@ -42,7 +43,7 @@ export function optimizeRoute(input: OptimizeInput): OptimizeResult {
   const START = 0;
   const END = end ? n + 1 : null;
 
-  const order = nearestNeighbour(n, matrix, START);
+  const order = sortStopsNearestNeighbor(n, matrix, START);
   const orderedStops: Stop[] = order.map((i) => stops[i - 1]);
   const legsKm = legsFor(order, matrix, START, END);
 
@@ -52,35 +53,6 @@ export function optimizeRoute(input: OptimizeInput): OptimizeResult {
     totalKm: legsKm.reduce((sum, km) => sum + km, 0),
     method: "heuristic",
   };
-}
-
-function nearestNeighbour(
-  n: number,
-  matrix: number[][],
-  START: number,
-): number[] {
-  const visited = new Array<boolean>(n + 1).fill(false);
-  const order: number[] = [];
-  let current = START;
-
-  for (let step = 0; step < n; step++) {
-    let nearest = -1;
-    let nearestKm = Infinity;
-    // Ascending index plus a strict `<` is what makes ties go to the stop
-    // listed first.
-    for (let node = 1; node <= n; node++) {
-      if (visited[node]) continue;
-      if (matrix[current][node] < nearestKm) {
-        nearestKm = matrix[current][node];
-        nearest = node;
-      }
-    }
-    visited[nearest] = true;
-    order.push(nearest);
-    current = nearest;
-  }
-
-  return order;
 }
 
 /** Distance of each hop along start → …order… → end. */

@@ -32,6 +32,10 @@ Không thêm thư viện ngoài danh sách này nếu chưa hỏi chủ dự án
 **Supabase là dịch vụ ngoài duy nhất.** Không gọi API bản đồ, geocoding hay gì khác.
 Dùng cả Auth, Postgres và **Storage** (ảnh chứng từ giao hàng).
 
+**Ngoại lệ duy nhất (thêm 02/12/2026): OSRM**, và **chỉ khi `ROUTE_ALGORITHM=optimal`**
+— thử nghiệm tối ưu theo đường thật, mục 6.4. Mặc định (`nearest`) app không gọi dịch
+vụ ngoài nào ngoài Supabase. Gọi OSRM luôn đi qua server của mình, không từ trình duyệt.
+
 Hai chỗ lệch so với cách làm thông thường, có lý do:
 
 - **Không dùng `@hookform/resolvers`.** Peer dependency của nó đòi zod v3, trong khi
@@ -126,6 +130,8 @@ chuyển trang.
 **c) Phương tiện**: xe máy / ô tô.
 
 **d) Nút "Tối ưu tuyến"** → chạy module mục 6 **ngay trên trình duyệt**, không gọi server.
+Riêng khi bật thử nghiệm `ROUTE_ALGORITHM=optimal` (mục 6.4), trình duyệt xin ma trận
+khoảng cách đường thật từ `/api/route-matrix` trước, rồi mới xếp thứ tự tại chỗ.
 
 **e) Kết quả** hiện ngay trên trang: thứ tự đã tối ưu, khoảng cách từng chặng, tổng km
 (ghi rõ là đường chim bay), số điện thoại bấm gọi được (`tel:`), ghi chú của công ty,
@@ -315,6 +321,52 @@ Toạ độ làm tròn 6 chữ số (~11cm) để URL không dính nhiễu dấu
 
 **Giới hạn waypoint**: `MAX_WAYPOINTS_PER_LINK = 8`. Vượt thì chia nhiều chặng, điểm cuối
 chặng trước là điểm đầu chặng sau, hiện nhiều nút "Mở chặng 1", "Mở chặng 2"…
+
+### 6.4 Thử nghiệm: tối ưu theo đường thật (`ROUTE_ALGORITHM=optimal`) — thêm 02/12/2026
+
+Công tắc duy nhất là biến môi trường **`ROUTE_ALGORITHM`** (`nearest` | `optimal`, mặc
+định `nearest`), đọc ở server trong `src/lib/route-algorithm.ts` rồi truyền xuống form.
+Không có chỗ nào khác trong code chọn thuật toán. Đặt lại `nearest` (hoặc xoá biến) rồi
+Redeploy là quay về hành vi mục 6.2, không mất code.
+
+Khi bật `optimal`:
+
+1. Trình duyệt gửi `[điểm xuất phát, …các điểm dừng]` lên **`POST /api/route-matrix`**
+   (`src/app/api/route-matrix/route.ts`): kiểm tra đăng nhập, kiểm tra dữ liệu (zod, tối
+   đa 26 điểm), rồi gọi **OSRM Table** `table/v1/driving/…?annotations=distance` —
+   **kinh độ trước, vĩ độ sau** — timeout 5 giây (`src/lib/road-distance/osrm.ts`).
+   **Không dùng OSRM Trip**: đã thử, nó trả về tuyến không bắt đầu ở điểm xuất phát dù
+   đặt `source=first`.
+2. Trình duyệt xếp thứ tự bằng **`sortStopsOptimal`** (`src/lib/route-optimizer/optimal.ts`):
+   vét cạn mọi hoán vị có cắt nhánh, dùng đúng chiều `D[từ][tới]` vì ma trận đường thật
+   **không đối xứng**. Quá **9 điểm** (`OPTIMAL_MAX_STOPS`) thì chạy
+   **`sortStopsNearestNeighbor`** trên chính ma trận đường thật.
+3. **Điểm xuất phát kiêm luôn điểm kết thúc** (quyết định của chủ dự án): app không có
+   ô điểm kết thúc, nên quãng quay về điểm xuất phát chỉ là **điểm neo** để chọn thứ tự.
+   Nó **không** hiện trên màn hình, **không** lưu vào chuyến (`end_*` vẫn NULL), **không**
+   vào link Google Maps (vẫn kết thúc ở điểm giao cuối).
+4. **Màn hình hiện km đường ô tô theo OSRM; database vẫn lưu km chim bay** của đúng thứ
+   tự đó, để cột `total_straight_km` / `leg_km` không sai nghĩa (chủ dự án: "chỉ là số
+   liệu, tính sau"). `method` lưu `exact` khi vét cạn, `heuristic` khi quá 9 điểm.
+5. **Fallback**: OSRM lỗi mạng, quá 5 giây, HTTP lỗi, `code` khác `"Ok"`, ma trận sai
+   kích thước hoặc có ô trống → server ghi `console.warn` và trả `{ ok: false }`, trình
+   duyệt chạy đúng `optimizeRoute` mục 6.2 và hiện một dòng báo nhỏ dưới kết quả.
+
+Ghép hai phần ở `src/lib/route-optimizer/plan.ts` (`planOptimalRoute`). Test:
+`optimal.test.ts` (ma trận thật chủ dự án đưa: có điểm cuối 46845.8 m với [4,5,3,2,1]
+hoặc [5,4,3,2,1]; thuật toán cũ 51348.9 m), `plan.test.ts`, `osrm.test.ts` (mọi kiểu
+fallback), `route-algorithm.test.ts`.
+
+**Giới hạn đã biết**: server demo `router.project-osrm.org` chỉ có hồ sơ **ô tô**, không
+cam kết chạy ổn định, ~1 request/giây, và **toạ độ khách hàng bị gửi tới server công cộng
+của bên thứ ba**. Dùng thật lâu dài thì tự dựng OSRM và đặt `OSRM_BASE_URL`. OSRM cũng
+không tính thời gian chờ đèn để băng qua đường lớn (mục 12), nên đừng kỳ vọng nó giải
+quyết chuyện giao bên phải.
+
+**Khôi phục**: tag `backup-nearest-neighbor` (chỉ có trên máy chủ dự án, không push)
+trỏ vào commit ngay trước thử nghiệm. Thuật toán cũ chỉ được **tách ra**
+`src/lib/route-optimizer/nearest-neighbor.ts` và đổi tên thành
+`sortStopsNearestNeighbor`, logic giữ nguyên.
 
 ## 7. Dữ liệu (Supabase)
 
@@ -532,6 +584,7 @@ src/
       trips/[id]/page.tsx           xem chuyến + ảnh
       trips/[id]/edit/page.tsx      sửa tuyến, dùng lại RouteForm
       settings/page.tsx             điểm bắt đầu mặc định
+    api/route-matrix/route.ts       POST: ma trận đường thật từ OSRM (chỉ khi optimal)
   components/
     ui/                             shadcn, không sửa tay
     route-form.tsx  company-form.tsx  company-picker-sheet.tsx
@@ -551,7 +604,10 @@ src/
     settings/                       queries/actions + types.ts (điểm bắt đầu mặc định)
     dates/vn-date.ts                múi giờ VN + lưới lịch, có test
     images/compress.ts              nén ảnh bằng canvas, có test
-    route-optimizer/                thuần TS + test (gần nhất trước)
+    route-optimizer/                thuần TS + test: optimize.ts (gần nhất trước, mặc định),
+                                    nearest-neighbor.ts, optimal.ts (vét cạn), plan.ts (ghép)
+    road-distance/                  osrm.ts (gọi OSRM ở server) + client.ts, có test
+    route-algorithm.ts              công tắc ROUTE_ALGORITHM, có test
     google-maps/                    build-links + test
     geocoding/                      parse-location + test (regex, không gọi mạng)
     validation/                     zod schema + resolver tự viết + test
@@ -571,9 +627,12 @@ docs/design.md  docs/database.md  docs/setup.md
 ```
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
+ROUTE_ALGORITHM=nearest   # nearest | optimal, chỉ đọc ở server (mục 6.4)
+OSRM_BASE_URL=            # trống = server demo OSRM, chỉ dùng khi optimal
 ```
 
-Chỉ hai biến. Không có key nào khác vì Supabase là dịch vụ ngoài duy nhất.
+Hai biến Supabase là bắt buộc. Hai biến sau là tuỳ chọn, cho thử nghiệm mục 6.4; không
+đặt thì app chạy như mặc định. Không có key bí mật nào khác.
 
 Chỉ dùng key **anon public**. Key `service_role` bỏ qua mọi RLS — không bao giờ đặt vào
 biến có tiền tố `NEXT_PUBLIC_`.

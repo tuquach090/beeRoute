@@ -46,6 +46,9 @@ import type { TripInput } from "@/lib/validation/trip";
 import type { TripSlot } from "@/types/database";
 import type { DefaultStart } from "@/lib/settings/types";
 import { optimizeRoute } from "@/lib/route-optimizer/optimize";
+import { planOptimalRoute, type RoutePlan } from "@/lib/route-optimizer/plan";
+import { requestRoadMatrix } from "@/lib/road-distance/client";
+import type { RouteAlgorithm } from "@/lib/route-algorithm";
 import type { OptimizeResult } from "@/lib/route-optimizer/types";
 import {
   buildGoogleMapsLinks,
@@ -58,6 +61,8 @@ type Props = {
   companies: CompanyWithContacts[];
   /** For showing the picker grouped, like the companies page. */
   groups: GroupLite[];
+  /** From ROUTE_ALGORITHM, read on the server (src/lib/route-algorithm.ts). */
+  algorithm: RouteAlgorithm;
   addedId?: string;
   /** Present when editing a saved trip rather than building an ad-hoc route. */
   trip?: TripDetail;
@@ -78,6 +83,14 @@ type Computed = {
    */
   start: LatLng;
   startLabel: string;
+  /**
+   * The distances the result card shows. Equal to `result` in the default
+   * mode; road km in the optimal-route experiment, while `result` keeps the
+   * straight-line km that get saved.
+   */
+  display: RoutePlan["display"];
+  /** The experiment could not reach OSRM and used nearest-first instead. */
+  usedFallback: boolean;
 };
 
 export function RouteForm({
@@ -88,6 +101,7 @@ export function RouteForm({
   presetSlot,
   defaultStart,
   groups,
+  algorithm,
 }: Props) {
   // Editing a trip gets its own sessionStorage namespace, so it cannot
   // overwrite a half-built ad-hoc route sitting in the other tab.
@@ -263,15 +277,40 @@ export function RouteForm({
         return;
       }
 
-      // Runs in the browser, no server round trip (CLAUDE.md §5.2d).
-      const result = optimizeRoute({
-        start,
-        stops: selected.map((c) => ({
-          id: c.id,
-          label: c.display_name,
-          location: { lat: c.lat, lng: c.lng },
-        })),
-      });
+      const stops = selected.map((c) => ({
+        id: c.id,
+        label: c.display_name,
+        location: { lat: c.lat, lng: c.lng },
+      }));
+
+      let plan: RoutePlan;
+      if (algorithm === "optimal") {
+        // The experiment: road distances from OSRM via our server, then every
+        // order tried here. Any failure lands on nearest-first instead.
+        const road = await requestRoadMatrix([
+          start,
+          ...stops.map((s) => s.location),
+        ]);
+        plan = planOptimalRoute(start, stops, road);
+        if (plan.usedFallback) {
+          console.warn(
+            "[route] Không lấy được khoảng cách đường thật, dùng thuật toán gần nhất trước.",
+          );
+        }
+      } else {
+        // Default: runs in the browser, no server round trip (CLAUDE.md §5.2d).
+        const result = optimizeRoute({ start, stops });
+        plan = {
+          result,
+          display: {
+            legsKm: result.legsKm,
+            totalKm: result.totalKm,
+            distance: "straight",
+          },
+          usedFallback: false,
+        };
+      }
+      const { result } = plan;
 
       // Give Maps the company name and address so each stop shows a real
       // label instead of "Đã thả ghim".
@@ -296,6 +335,8 @@ export function RouteForm({
           draft.startMode === "current"
             ? vi.route.useCurrentLocation
             : draft.startAddress,
+        display: plan.display,
+        usedFallback: plan.usedFallback,
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : vi.route.errorGeneric);
@@ -461,7 +502,11 @@ export function RouteForm({
             {(working || geo.pending) && (
               <Loader2 className="size-5 animate-spin" aria-hidden />
             )}
-            {geo.pending ? vi.route.locating : vi.route.optimize}
+            {geo.pending
+              ? vi.route.locating
+              : working && algorithm === "optimal"
+                ? vi.route.fetchingRoad
+                : vi.route.optimize}
           </Button>
         </div>
       </div>
@@ -484,7 +529,7 @@ function ResultCard({
   travelMode: TravelMode;
   saveSlot: React.ReactNode;
 }) {
-  const { result, links } = computed;
+  const { result, links, display, usedFallback } = computed;
   const byId = new Map(companies.map((c) => [c.id, c]));
 
   return (
@@ -501,7 +546,7 @@ function ResultCard({
               index={i + 1}
               name={s.label}
               address={company?.address ?? ""}
-              km={result.legsKm[i]}
+              km={display.legsKm[i]}
               contacts={company?.company_contacts}
               note={company?.note}
               // There is no end row any more, so the final delivery closes
@@ -525,12 +570,19 @@ function ResultCard({
           {vi.route.totalDistance}
         </span>
         <span className="tnum text-xl font-bold">
-          {result.totalKm.toFixed(1)} {vi.common.km}
+          {display.totalKm.toFixed(1)} {vi.common.km}
         </span>
       </div>
       <p className="text-muted-foreground mt-2 text-xs leading-5">
-        {vi.route.straightLineNote}
+        {display.distance === "road"
+          ? vi.route.roadDistanceNote
+          : vi.route.straightLineNote}
       </p>
+      {usedFallback && (
+        <p className="bg-muted mt-2 rounded-lg p-2.5 text-xs leading-5">
+          {vi.route.roadFallback}
+        </p>
+      )}
 
       <div className="mt-4 space-y-2">
         {/* Saving belongs with the result: it is the only thing the trip can

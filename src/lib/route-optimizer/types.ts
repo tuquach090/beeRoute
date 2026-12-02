@@ -28,9 +28,10 @@ export type OptimizeResult = {
   legsKm: number[];
   totalKm: number;
   /**
-   * Always "heuristic" now: nearest-neighbour makes no claim to the shortest
-   * order. The type stays a string literal because saved trips store it, and
-   * trips from before 20/11/2026 may say "exact".
+   * "heuristic" for nearest-first, which makes no claim to the shortest order.
+   * "exact" when the optimal-route experiment searched every order on a road
+   * matrix (ROUTE_ALGORITHM=optimal). Saved trips store it; the database
+   * accepts both, and trips from before 20/11/2026 may say "exact" too.
    */
-  method: "heuristic";
+  method: "exact" | "heuristic";
 };

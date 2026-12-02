@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { RouteForm } from "@/components/route-form";
 import { listOwnCompanies, listOwnGroups } from "@/lib/companies/queries";
 import { getSettings } from "@/lib/settings/queries";
+import { getRouteAlgorithm } from "@/lib/route-algorithm";
 import { vi } from "@/lib/i18n/vi";
 import type { TripSlot } from "@/types/database";
 
@@ -31,6 +32,7 @@ export default async function RoutePage({ searchParams }: PageProps<"/">) {
     <RouteForm
       companies={companies}
       groups={groups}
+      algorithm={getRouteAlgorithm()}
       addedId={addedId}
       presetDate={presetDate}
       presetSlot={presetSlot}

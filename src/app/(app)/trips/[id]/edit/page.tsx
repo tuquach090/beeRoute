@@ -4,6 +4,7 @@ import { RouteForm } from "@/components/route-form";
 import { getTrip } from "@/lib/trips/queries";
 import { listOwnCompanies, listOwnGroups } from "@/lib/companies/queries";
 import { vi } from "@/lib/i18n/vi";
+import { getRouteAlgorithm } from "@/lib/route-algorithm";
 
 export const metadata: Metadata = { title: vi.tripDetail.edit };
 
@@ -19,5 +20,12 @@ export default async function EditTripPage({
 
   if (!trip) notFound();
 
-  return <RouteForm companies={companies} groups={groups} trip={trip} />;
+  return (
+    <RouteForm
+      companies={companies}
+      groups={groups}
+      trip={trip}
+      algorithm={getRouteAlgorithm()}
+    />
+  );
 }
