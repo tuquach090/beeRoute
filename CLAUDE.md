@@ -185,6 +185,18 @@ và nút **"Mở trên Google Maps"**.
   mình. Kiểm tra trong server action, **không có unique index**: dữ liệu cũ có thể
   đã trùng sẵn (chính vì vậy mới có chức năng gộp) và index sẽ không tạo được. Gộp
   hết công ty trùng rồi thì có thể thêm index sau.
+- **Liên hệ trong form là danh sách gọn, không phải một chồng ô nhập** (thêm
+  08/12/2026, `src/components/contact-list-field.tsx`): mỗi liên hệ một dòng (tên + số).
+  Chạm vào dòng mở popup **Mở Zalo** (`https://zalo.me/<số dạng 0…>`, chỉ khi số hợp
+  lệ), **Chép số**, **Sửa**, **Xoá**. Ô nhập chỉ hiện khi bấm "Thêm liên hệ" hoặc "Sửa",
+  kiểm tra ngay bằng `contactSchema` trước khi đưa vào form; "Huỷ" không đổi gì. Công
+  ty mới bắt đầu với **không** dòng liên hệ nào. Dòng bị lỗi khi lưu thì đỏ lên, chạm
+  vào là mở thẳng phần sửa. Popup neo ở **đầu màn hình** để bàn phím không che.
+- **Danh sách công ty có dải "Bản đồ" bên phải mỗi thẻ**: mở vị trí công ty trên Google
+  Maps (`buildPlaceLink`, cùng luật chữ-hay-toạ-độ với mục 6.3). Hai vùng bấm nằm cạnh
+  nhau chứ không lồng nhau: thân thẻ mở trang sửa, dải bên phải mở Maps. Ẩn khi đang
+  ở chế độ gộp. Chữ xanh nhỏ dùng `brand-light` ở giao diện tối — `primary` chỉ đạt
+  3.58:1 trên nền thẻ tối.
 - **Một dòng liên hệ chỉ cần có tên HOẶC có số** — cả hai đều không bắt buộc. Dòng trống
   cả hai thì bị bỏ khi lưu, không tạo bản ghi rác.
 - Số điện thoại có nhập thì phải đúng định dạng VN: 10–11 số bắt đầu bằng `0`, hoặc `+84`.
@@ -318,6 +330,9 @@ chính là điểm giao cuối cùng** — đó là một công ty có địa ch
 dạng chữ và hiện tên đàng hoàng trên Maps.
 
 Toạ độ làm tròn 6 chữ số (~11cm) để URL không dính nhiễu dấu phẩy động.
+
+`buildPlaceLink` mở **một địa điểm** (`maps/search/?api=1&query=…`) thay vì chỉ đường —
+dùng cho nút "Bản đồ" ở danh sách công ty — theo đúng luật `pointToParam` ở trên.
 
 **Giới hạn waypoint**: `MAX_WAYPOINTS_PER_LINK = 8`. Vượt thì chia nhiều chặng, điểm cuối
 chặng trước là điểm đầu chặng sau, hiện nhiều nút "Mở chặng 1", "Mở chặng 2"…
@@ -593,13 +608,15 @@ src/
     group-name-dialog.tsx           hộp tạo nhóm nhanh
     group-edit-sheet.tsx            sửa nhóm: tên + thêm/bớt công ty
     gate-photo-field.tsx            ảnh mã vào cổng trong form công ty
+    contact-list-field.tsx          danh sách liên hệ + popup Zalo / chép số / sửa / xoá
     settings-form.tsx
     address-input.tsx  account-menu.tsx  bottom-tabs.tsx
     logo.tsx  theme-script.tsx  theme-toggle.tsx  google-*.tsx
   lib/
     supabase/                       client / server / middleware / env
     companies/                      queries.ts (đọc) + actions.ts (ghi, gộp) + storage.ts (đường dẫn ảnh mã cổng)
-                                    + match.ts (tìm không dấu, chặn tên trùng) + grouping.ts (gom nhóm), có test
+                                    + match.ts (tìm không dấu, chặn tên trùng) + grouping.ts (gom nhóm)
+                                    + contact-links.ts (link Zalo, số để chép), có test
     trips/                          queries/actions + storage.ts (đường dẫn ảnh) + classify.ts (tỉnh xa, có test)
     settings/                       queries/actions + types.ts (điểm bắt đầu mặc định)
     dates/vn-date.ts                múi giờ VN + lưới lịch, có test

@@ -4,14 +4,7 @@ import { useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
-import {
-  ChevronLeft,
-  FolderPlus,
-  Loader2,
-  Plus,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ChevronLeft, FolderPlus, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +21,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { AddressInput } from "@/components/address-input";
+import { ContactListField } from "@/components/contact-list-field";
 import { GroupNameDialog } from "@/components/group-name-dialog";
 import {
   GatePhotoField,
@@ -77,7 +71,9 @@ function toFormValues(company?: CompanyDetail): CompanyInput {
       // "" rather than null: it is the value of the native select's
       // "no group" option. The schema turns it back into null.
       groupId: "",
-      contacts: [{ contactName: "", phone: "" }],
+      // Starts empty: contacts are added one at a time from a popup, not
+      // typed into a blank row that is always on screen.
+      contacts: [],
     };
   }
   return {
@@ -95,7 +91,7 @@ function toFormValues(company?: CompanyDetail): CompanyInput {
           contactName: c.contact_name ?? "",
           phone: c.phone ?? "",
         }))
-      : [{ contactName: "", phone: "" }],
+      : [],
   };
 }
 
@@ -131,10 +127,11 @@ export function CompanyForm({ company, returnTo, groups }: Props) {
     handleSubmit,
     setValue,
     setError,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = form;
 
-  const { fields, append, remove } = useFieldArray({
+  const { append, remove, update } = useFieldArray({
     control,
     name: "contacts",
   });
@@ -145,6 +142,7 @@ export function CompanyForm({ company, returnTo, groups }: Props) {
   const lat = useWatch({ control, name: "lat" });
   const lng = useWatch({ control, name: "lng" });
   const isPublic = useWatch({ control, name: "isPublic" });
+  const contacts = useWatch({ control, name: "contacts" });
 
   const hasLocation = Number.isFinite(lat) && Number.isFinite(lng);
 
@@ -360,29 +358,28 @@ export function CompanyForm({ company, returnTo, groups }: Props) {
           </p>
         </div>
 
-        <ul className="space-y-3">
-          {fields.map((field, index) => (
-            <ContactFields
-              key={field.id}
-              index={index}
-              canRemove={fields.length > 1}
-              onRemove={() => remove(index)}
-              register={register}
-              nameError={errors.contacts?.[index]?.contactName?.message}
-              phoneError={errors.contacts?.[index]?.phone?.message}
-            />
-          ))}
-        </ul>
-
-        <Button
-          type="button"
-          variant="secondary"
-          className="h-12 w-full gap-2 font-semibold"
-          onClick={() => append({ contactName: "", phone: "" })}
-        >
-          <Plus className="size-4" aria-hidden />
-          {vi.companyForm.addContact}
-        </Button>
+        <ContactListField
+          contacts={contacts ?? []}
+          errorAt={(index) =>
+            errors.contacts?.[index]?.phone?.message ??
+            errors.contacts?.[index]?.contactName?.message
+          }
+          onAdd={(value) =>
+            append({
+              contactName: value.contactName ?? "",
+              phone: value.phone ?? "",
+            })
+          }
+          onChange={(index, value) => {
+            update(index, {
+              id: value.id,
+              contactName: value.contactName ?? "",
+              phone: value.phone ?? "",
+            });
+            clearErrors(`contacts.${index}`);
+          }}
+          onRemove={(index) => remove(index)}
+        />
       </section>
 
       <Field
@@ -538,81 +535,5 @@ function Field({
       {children}
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
-  );
-}
-
-type RegisterFn = ReturnType<
-  typeof useForm<CompanyInput, unknown, CompanyValues>
->["register"];
-
-function ContactFields({
-  index,
-  canRemove,
-  onRemove,
-  register,
-  nameError,
-  phoneError,
-}: {
-  index: number;
-  canRemove: boolean;
-  onRemove: () => void;
-  register: RegisterFn;
-  nameError?: string;
-  phoneError?: string;
-}) {
-  const nameId = useId();
-  const phoneId = useId();
-
-  return (
-    <li className="rounded-xl border bg-card p-3">
-      <div className="mb-2 flex items-center justify-between">
-        <span className="tnum text-xs font-semibold text-muted-foreground">
-          #{index + 1}
-        </span>
-        {canRemove && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-7"
-            aria-label={vi.companyForm.removeContact}
-            onClick={onRemove}
-          >
-            <X className="size-4" />
-          </Button>
-        )}
-      </div>
-
-      <div className="space-y-2">
-        <div className="space-y-1.5">
-          <Label htmlFor={nameId} className="text-xs text-muted-foreground">
-            {vi.companyForm.contactName}
-          </Label>
-          <Input
-            id={nameId}
-            className="h-12"
-            placeholder={vi.companyForm.contactNamePlaceholder}
-            {...register(`contacts.${index}.contactName`)}
-          />
-          {nameError && <p className="text-xs text-destructive">{nameError}</p>}
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={phoneId} className="text-xs text-muted-foreground">
-            {vi.companyForm.phone}
-          </Label>
-          <Input
-            id={phoneId}
-            type="tel"
-            inputMode="tel"
-            className="tnum h-12"
-            placeholder={vi.companyForm.phonePlaceholder}
-            {...register(`contacts.${index}.phone`)}
-          />
-          {phoneError && (
-            <p className="text-xs text-destructive">{phoneError}</p>
-          )}
-        </div>
-      </div>
-    </li>
   );
 }

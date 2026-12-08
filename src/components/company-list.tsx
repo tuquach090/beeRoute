@@ -9,6 +9,7 @@ import {
   FolderPlus,
   Globe,
   Loader2,
+  MapPin,
   Pencil,
   Phone,
   Search,
@@ -36,6 +37,7 @@ import {
   mergeCompanies,
 } from "@/lib/companies/actions";
 import { groupCompanies, type GroupLite } from "@/lib/companies/grouping";
+import { buildPlaceLink } from "@/lib/google-maps/build-links";
 import { cn } from "@/lib/utils";
 import { vi } from "@/lib/i18n/vi";
 import type { CompanyWithContacts } from "@/lib/companies/queries";
@@ -529,13 +531,32 @@ function CompanyRow({
           {body}
         </label>
       ) : (
-        <Link
-          href={`/companies/${c.id}/edit`}
-          className="flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors hover:bg-muted"
-        >
-          {body}
-          <RowChevron />
-        </Link>
+        // Two targets side by side rather than nested — a link inside a link
+        // is invalid HTML: the card body edits, the strip on the right opens
+        // the place in Google Maps.
+        <div className="flex items-stretch overflow-hidden rounded-xl border bg-card">
+          <Link
+            href={`/companies/${c.id}/edit`}
+            className="flex min-w-0 flex-1 items-center gap-3 p-4 transition-colors hover:bg-muted"
+          >
+            {body}
+            <RowChevron />
+          </Link>
+          <a
+            href={buildPlaceLink({
+              location: { lat: c.lat, lng: c.lng },
+              name: c.display_name,
+              address: c.address,
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={vi.companies.openMapFor(c.display_name)}
+            className="text-primary dark:text-brand-light hover:bg-muted flex w-16 shrink-0 flex-col items-center justify-center gap-1 border-l text-[11px] font-semibold transition-colors"
+          >
+            <MapPin className="size-5" aria-hidden />
+            {vi.companies.openMap}
+          </a>
+        </div>
       )}
     </li>
   );

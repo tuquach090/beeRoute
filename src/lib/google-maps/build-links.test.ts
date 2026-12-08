@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildPlaceLink,
   MAX_WAYPOINTS_PER_LINK,
   buildGoogleMapsLinks,
   buildSingleStopLink,
@@ -294,5 +295,33 @@ describe("buildGoogleMapsLinks — without an end point", () => {
     expect(legs).toHaveLength(1);
     expect(params.get("destination")).toBe("10.78,106.72");
     expect(params.get("waypoints")).toBeNull();
+  });
+});
+
+describe("buildPlaceLink", () => {
+  const location = { lat: 10.7909, lng: 106.6533 };
+
+  it("searches the name and real address, like the directions links", () => {
+    const url = new URL(
+      buildPlaceLink({
+        location,
+        name: "Kho Tân Bình",
+        address: "285 Cách Mạng Tháng 8, Tân Bình",
+      }),
+    );
+    expect(url.origin + url.pathname).toBe(
+      "https://www.google.com/maps/search/",
+    );
+    expect(url.searchParams.get("api")).toBe("1");
+    expect(url.searchParams.get("query")).toBe(
+      "Kho Tân Bình, 285 Cách Mạng Tháng 8, Tân Bình",
+    );
+  });
+
+  it("drops to the exact pin when the address is only coordinates", () => {
+    const url = new URL(
+      buildPlaceLink({ location, name: "Kho", address: "10.7909, 106.6533" }),
+    );
+    expect(url.searchParams.get("query")).toBe("10.7909,106.6533");
   });
 });

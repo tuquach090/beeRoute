@@ -29,6 +29,7 @@ const PAIRS = {
     // The honey dot itself is only 1.6:1 on white; its ink ring carries it.
     ["viền chấm mẫu / thẻ [UI 3:1]", "#1C1A17", "#FFFFFF"],
     ["nút xoá nhóm / đầu nhóm [UI 3:1]", "#D92D20", "#E8F0FF"],
+    ["chữ xanh nhỏ / thẻ (nút Bản đồ)", "#2F5BEA", "#FFFFFF"],
     ["vạch trái nhóm / nền trang [UI 3:1]", "#2F5BEA", "#F4F7FE"],
   ],
   TỐI: [
@@ -50,6 +51,7 @@ const PAIRS = {
     ["chấm mẫu / thẻ [UI 3:1]", "#FFC21A", "#181B23"],
     ["chấm mẫu / ngày đang chọn [UI 3:1]", "#FFC21A", "#1E2536"],
     ["nút xoá nhóm / đầu nhóm [UI 3:1]", "#F0584B", "#1E2536"],
+    ["chữ xanh nhỏ / thẻ (nút Bản đồ)", "#7D9BFF", "#181B23"],
     ["vạch trái nhóm / nền trang [UI 3:1]", "#3F66F0", "#101218"],
   ],
 };

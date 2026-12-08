@@ -164,3 +164,21 @@ export function buildSingleStopLink(
   });
   return `${BASE}?${params.toString()}`;
 }
+
+/**
+ * Opens one place in Google Maps, as a pin to look at rather than directions
+ * to follow — the "Mở vị trí" button on the companies page. Same text-or-
+ * coordinates rule as every other link here (pointToParam): a real address
+ * goes as words, a coordinates-only one as the exact pin.
+ */
+export function buildPlaceLink(point: {
+  location: LatLng;
+  name?: string | null;
+  address?: string | null;
+}): string {
+  const params = new URLSearchParams({
+    api: "1",
+    query: pointToParam(point),
+  });
+  return `https://www.google.com/maps/search/?${params.toString()}`;
+}
