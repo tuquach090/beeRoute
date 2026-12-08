@@ -316,6 +316,14 @@ export const vi = {
       "Xoá cả thứ tự điểm và toàn bộ ảnh chứng từ đã chụp. Không khôi phục được.",
   },
 
+  tripMap: {
+    title: "Bản đồ chuyến",
+    open: "Bản đồ",
+    pending: "Chưa giao",
+    delivered: "Đã giao",
+    note: "Chỉ hiện vị trí các điểm, không phải đường đi.",
+    empty: "Chuyến này không có điểm nào để hiện trên bản đồ.",
+  },
   tripDetail: {
     edit: "Sửa tuyến",
     editCompany: "Sửa thông tin công ty",

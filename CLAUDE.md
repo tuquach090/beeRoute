@@ -25,6 +25,7 @@
 | Kết nối Supabase | `@supabase/supabase-js` + `@supabase/ssr` (cookie-based session) |
 | Form | `react-hook-form` + `zod` |
 | Test | `vitest` cho toàn bộ logic thuần |
+| Bản đồ | **Leaflet** + ảnh nền OpenStreetMap — chỉ ở trang bản đồ chuyến (thêm 08/12/2026) |
 | Deploy | Vercel (FE) + Supabase Cloud (gói free) |
 
 Không thêm thư viện ngoài danh sách này nếu chưa hỏi chủ dự án.
@@ -35,6 +36,12 @@ Dùng cả Auth, Postgres và **Storage** (ảnh chứng từ giao hàng).
 **Ngoại lệ duy nhất (thêm 02/12/2026): OSRM**, và **chỉ khi `ROUTE_ALGORITHM=optimal`**
 — thử nghiệm tối ưu theo đường thật, mục 6.4. Mặc định (`nearest`) app không gọi dịch
 vụ ngoài nào ngoài Supabase. Gọi OSRM luôn đi qua server của mình, không từ trình duyệt.
+
+**Ngoại lệ thứ hai (thêm 08/12/2026): ảnh nền bản đồ OpenStreetMap**
+(`tile.openstreetmap.org`), chỉ ở trang bản đồ chuyến (mục 5.5). Trình duyệt tải ảnh
+nền trực tiếp; server OSM thấy **vùng bản đồ đang xem**, không thấy toạ độ các điểm —
+ghim do Leaflet vẽ ngay trên trình duyệt. Dùng nhẹ, có ghi công OSM, đúng chính sách
+của họ; dùng nhiều thì chuyển sang nhà cung cấp ảnh nền khác.
 
 Hai chỗ lệch so với cách làm thông thường, có lý do:
 
@@ -74,7 +81,7 @@ Chi tiết đầy đủ, kèm bảng màu và lý do, nằm ở **[docs/design.m
 | 3 | Sáng / tối | **Làm cả hai**, có nút đổi ở thanh đầu trang |
 | 4 | Font | Be Vietnam Pro, số dùng tabular |
 | 5 | Điều hướng | Thanh tab dưới đáy: Tuyến đường / Công ty |
-| 6 | Bản đồ trong app | Không làm |
+| 6 | Bản đồ trong app | Không làm bản đồ chỉ đường. **Từ 08/12/2026 có một trang xem vị trí các điểm của chuyến** (mục 5.5); chỉ đường vẫn do Google Maps |
 | 7 | Nút hành động chính | Cố định dưới đáy, cao ≥ 52px |
 | 8 | Phương tiện mặc định | Xe máy (`two-wheeler`), đổi được sang ô tô |
 | — | Thư viện component | shadcn/ui |
@@ -241,6 +248,16 @@ chính và các chuyến phụ.
 **đỏ và dày hơn** = đi tỉnh xa — cộng **chấm vàng mật** nếu hôm đó có lấy mẫu. Có chú
 thích màu dưới lịch, và mỗi ô có `aria-label` đọc thành lời. Ngày đang chọn dùng
 nền nhạt + viền xanh chứ không tô đặc, để màu các vạch không bị nuốt.
+
+**Bản đồ chuyến** (`/trips/[id]/map`, thêm 08/12/2026): nút **Bản đồ** ở đầu trang xem
+chuyến mở một trang riêng hiện **các điểm đến** của chuyến thành ghim tròn **có số đúng
+thứ tự trong danh sách** (xanh = chưa giao, vàng mật = đã giao), **không nối đường đi**,
+**không hiện điểm xuất phát** (chủ dự án chọn). Bấm ghim hiện tên, địa chỉ và link "Dẫn
+tới điểm này" sang Google Maps. Dùng **Leaflet + OpenStreetMap**, toạ độ lấy từ snapshot
+`trip_stops`. Leaflet chỉ nạp trong `useEffect` (nó đụng `window` ngay khi load); popup
+dựng bằng `textContent`, không chuỗi HTML, vì tên/địa chỉ do người dùng gõ. Điểm có toạ
+độ hỏng bị bỏ khỏi bản đồ nhưng **vẫn giữ số của nó** để ghim khớp với dòng trong danh
+sách (`src/lib/trips/map-points.ts`, có test).
 
 **Thẻ chuyến** hiện: số điểm, km, tên các điểm theo thứ tự, nhãn **Tỉnh xa**, nhãn
 **Có mẫu** (kèm số điểm lấy mẫu), và **Đã giao x/y**.
@@ -597,6 +614,7 @@ src/
       companies/[id]/edit/page.tsx
       trips/page.tsx                lịch tháng
       trips/[id]/page.tsx           xem chuyến + ảnh
+      trips/[id]/map/page.tsx       bản đồ các điểm của chuyến (Leaflet + OSM)
       trips/[id]/edit/page.tsx      sửa tuyến, dùng lại RouteForm
       settings/page.tsx             điểm bắt đầu mặc định
     api/route-matrix/route.ts       POST: ma trận đường thật từ OSRM (chỉ khi optimal)
@@ -609,6 +627,7 @@ src/
     group-edit-sheet.tsx            sửa nhóm: tên + thêm/bớt công ty
     gate-photo-field.tsx            ảnh mã vào cổng trong form công ty
     contact-list-field.tsx          danh sách liên hệ + popup Zalo / chép số / sửa / xoá
+    trip-map.tsx                    bản đồ Leaflet, ghim có số
     settings-form.tsx
     address-input.tsx  account-menu.tsx  bottom-tabs.tsx
     logo.tsx  theme-script.tsx  theme-toggle.tsx  google-*.tsx
@@ -617,7 +636,8 @@ src/
     companies/                      queries.ts (đọc) + actions.ts (ghi, gộp) + storage.ts (đường dẫn ảnh mã cổng)
                                     + match.ts (tìm không dấu, chặn tên trùng) + grouping.ts (gom nhóm)
                                     + contact-links.ts (link Zalo, số để chép), có test
-    trips/                          queries/actions + storage.ts (đường dẫn ảnh) + classify.ts (tỉnh xa, có test)
+    trips/                          queries/actions + storage.ts (đường dẫn ảnh) + classify.ts (tỉnh xa)
+                                    + map-points.ts (ghim cho bản đồ), có test
     settings/                       queries/actions + types.ts (điểm bắt đầu mặc định)
     dates/vn-date.ts                múi giờ VN + lưới lịch, có test
     images/compress.ts              nén ảnh bằng canvas, có test

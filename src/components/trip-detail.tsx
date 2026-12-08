@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Info,
   KeyRound,
+  Map as MapIcon,
   MapPin,
   Navigation,
   Pencil,
@@ -112,6 +113,12 @@ export function TripDetailView({
             {trip.slot_position === 0 ? vi.trips.mainTrip : vi.trips.extraTrips}
           </p>
         </div>
+        <Button asChild variant="outline" size="sm" className="gap-1.5">
+          <Link href={`/trips/${trip.id}/map`}>
+            <MapIcon className="size-3.5" aria-hidden />
+            {vi.tripMap.open}
+          </Link>
+        </Button>
         <Button asChild variant="outline" size="sm" className="gap-1.5">
           <Link href={`/trips/${trip.id}/edit`}>
             <Pencil className="size-3.5" aria-hidden />

@@ -21,6 +21,8 @@ thật hằng ngày.**
   mã vào cổng, gom nhóm, gộp bản ghi trùng, tìm kiếm không cần gõ dấu.
 - **Lịch chuyến**: lưu theo ngày và buổi, đánh dấu đã giao, lấy mẫu, chụp ảnh chứng
   từ ngay trong app; lịch tháng đánh dấu chuyến đi tỉnh xa và ngày có lấy mẫu.
+- **Bản đồ chuyến**: xem vị trí các điểm giao của một chuyến thành ghim có số trên
+  OpenStreetMap.
 
 ## Điểm kỹ thuật nổi bật
 
@@ -43,7 +45,7 @@ thật hằng ngày.**
 ## Công nghệ
 
 Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · shadcn/ui ·
-Supabase (Postgres, Auth, Storage) · vitest · Vercel
+Supabase (Postgres, Auth, Storage) · Leaflet · vitest · Vercel
 
 ## Tài liệu
 
