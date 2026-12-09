@@ -33,9 +33,9 @@ Không thêm thư viện ngoài danh sách này nếu chưa hỏi chủ dự án
 **Supabase là dịch vụ ngoài duy nhất.** Không gọi API bản đồ, geocoding hay gì khác.
 Dùng cả Auth, Postgres và **Storage** (ảnh chứng từ giao hàng).
 
-**Ngoại lệ duy nhất (thêm 02/12/2026): OSRM**, và **chỉ khi `ROUTE_ALGORITHM=optimal`**
-— thử nghiệm tối ưu theo đường thật, mục 6.4. Mặc định (`nearest`) app không gọi dịch
-vụ ngoài nào ngoài Supabase. Gọi OSRM luôn đi qua server của mình, không từ trình duyệt.
+**Ngoại lệ thứ nhất (thêm 02/12/2026): OSRM**, và **chỉ khi người dùng chọn "Tối ưu
+đường thật"** ở trang tối ưu (mục 6.4). Cách xếp "Gần trước" không gọi dịch vụ ngoài
+nào ngoài Supabase. Gọi OSRM luôn đi qua server của mình, không từ trình duyệt.
 
 **Ngoại lệ thứ hai (thêm 08/12/2026): ảnh nền bản đồ OpenStreetMap**
 (`tile.openstreetmap.org`), chỉ ở trang bản đồ chuyến (mục 5.5). Trình duyệt tải ảnh
@@ -134,11 +134,17 @@ chuyển trang.
   (`?added=<id>`). Trạng thái form nằm trong `sessionStorage`, quản lý ở
   `src/lib/route-draft.ts`.
 
-**c) Phương tiện**: xe máy / ô tô.
+**c) Cách xếp thứ tự** (thêm 09/12/2026): hai nút **Gần trước** (mục 6.2) và **Tối ưu
+đường thật** (mục 6.4), kèm một dòng giải thích dưới. Người dùng chọn **cho từng tuyến**;
+lựa chọn lưu trong bản nháp (`ordering` trong `route-draft.ts`, `null` = chưa chọn).
+Chưa chọn thì lấy theo `ROUTE_ALGORITHM` (mặc định `nearest`). Đổi cách xếp thì kết quả
+cũ biến mất như khi đổi bất kỳ ô nào khác.
+
+**c2) Phương tiện**: xe máy / ô tô.
 
 **d) Nút "Tối ưu tuyến"** → chạy module mục 6 **ngay trên trình duyệt**, không gọi server.
-Riêng khi bật thử nghiệm `ROUTE_ALGORITHM=optimal` (mục 6.4), trình duyệt xin ma trận
-khoảng cách đường thật từ `/api/route-matrix` trước, rồi mới xếp thứ tự tại chỗ.
+Riêng khi chọn **Tối ưu đường thật**, trình duyệt xin ma trận khoảng cách đường thật từ
+`/api/route-matrix` trước, rồi mới xếp thứ tự tại chỗ.
 
 **e) Kết quả** hiện ngay trên trang: thứ tự đã tối ưu, khoảng cách từng chặng, tổng km
 (ghi rõ là đường chim bay), số điện thoại bấm gọi được (`tel:`), ghi chú của công ty,
@@ -221,6 +227,10 @@ chuyển sang công ty giữ lại. Chuyến cũ **đổi luôn tên/địa ch�
 giữ lại — chủ dự án chọn vậy, vì gộp nghĩa là chúng vốn là một công ty. Chi tiết ở
 mục 7.
 
+Ở trang xem chuyến, mỗi số liên lạc (dưới từng điểm và trong hộp thông tin công ty) là
+một dòng: **bấm số là gọi**, bên cạnh có nút **Zalo** và **Chép số** — cùng component
+với popup trong form (`src/components/phone-actions.tsx`, thêm 09/12/2026).
+
 Ở trang xem chuyến, **bấm tên công ty** mở hộp thông tin: địa chỉ, ảnh mã vào cổng,
 số liên hệ, ghi chú — đọc sống từ `companies`, không phải snapshot.
 
@@ -252,8 +262,10 @@ nền nhạt + viền xanh chứ không tô đặc, để màu các vạch khôn
 **Bản đồ chuyến** (`/trips/[id]/map`, thêm 08/12/2026): nút **Bản đồ** ở đầu trang xem
 chuyến mở một trang riêng hiện **các điểm đến** của chuyến thành ghim tròn **có số đúng
 thứ tự trong danh sách** (xanh = chưa giao, vàng mật = đã giao), **không nối đường đi**,
-**không hiện điểm xuất phát** (chủ dự án chọn). Bấm ghim hiện tên, địa chỉ và link "Dẫn
-tới điểm này" sang Google Maps. Dùng **Leaflet + OpenStreetMap**, toạ độ lấy từ snapshot
+**không hiện điểm xuất phát** (chủ dự án chọn). Bấm ghim hiện tên, địa chỉ, nút **Đánh dấu đã giao /
+Bỏ đánh dấu** (thêm 09/12/2026, gọi cùng `setStopDelivered` với trang chuyến; chỉ vẽ lại
+đúng ghim đó và popup, **không** tải lại trang để không mất vị trí đang kéo/phóng) và
+link "Dẫn tới điểm này" sang Google Maps. Dùng **Leaflet + OpenStreetMap**, toạ độ lấy từ snapshot
 `trip_stops`. Leaflet chỉ nạp trong `useEffect` (nó đụng `window` ngay khi load); popup
 dựng bằng `textContent`, không chuỗi HTML, vì tên/địa chỉ do người dùng gõ. Điểm có toạ
 độ hỏng bị bỏ khỏi bản đồ nhưng **vẫn giữ số của nó** để ghim khớp với dòng trong danh
@@ -354,14 +366,15 @@ dùng cho nút "Bản đồ" ở danh sách công ty — theo đúng luật `poi
 **Giới hạn waypoint**: `MAX_WAYPOINTS_PER_LINK = 8`. Vượt thì chia nhiều chặng, điểm cuối
 chặng trước là điểm đầu chặng sau, hiện nhiều nút "Mở chặng 1", "Mở chặng 2"…
 
-### 6.4 Thử nghiệm: tối ưu theo đường thật (`ROUTE_ALGORITHM=optimal`) — thêm 02/12/2026
+### 6.4 Tối ưu theo đường thật ("Tối ưu đường thật") — thêm 02/12/2026
 
-Công tắc duy nhất là biến môi trường **`ROUTE_ALGORITHM`** (`nearest` | `optimal`, mặc
-định `nearest`), đọc ở server trong `src/lib/route-algorithm.ts` rồi truyền xuống form.
-Không có chỗ nào khác trong code chọn thuật toán. Đặt lại `nearest` (hoặc xoá biến) rồi
-Redeploy là quay về hành vi mục 6.2, không mất code.
+**Từ 09/12/2026 người dùng tự chọn** giữa "Gần trước" và "Tối ưu đường thật" ngay trên
+trang tối ưu, cho từng tuyến (mục 5.2c). Biến môi trường **`ROUTE_ALGORITHM`**
+(`nearest` | `optimal`, mặc định `nearest`), đọc ở server trong
+`src/lib/route-algorithm.ts`, giờ chỉ quyết định **lựa chọn nào được chọn sẵn**.
+Route Handler `/api/route-matrix` không còn khoá theo biến này, chỉ đòi đăng nhập.
 
-Khi bật `optimal`:
+Khi chọn "Tối ưu đường thật":
 
 1. Trình duyệt gửi `[điểm xuất phát, …các điểm dừng]` lên **`POST /api/route-matrix`**
    (`src/app/api/route-matrix/route.ts`): kiểm tra đăng nhập, kiểm tra dữ liệu (zod, tối
@@ -627,6 +640,7 @@ src/
     group-edit-sheet.tsx            sửa nhóm: tên + thêm/bớt công ty
     gate-photo-field.tsx            ảnh mã vào cổng trong form công ty
     contact-list-field.tsx          danh sách liên hệ + popup Zalo / chép số / sửa / xoá
+    phone-actions.tsx               nút Zalo + Chép số dùng chung (form + trang chuyến)
     trip-map.tsx                    bản đồ Leaflet, ghim có số
     settings-form.tsx
     address-input.tsx  account-menu.tsx  bottom-tabs.tsx
@@ -644,7 +658,7 @@ src/
     route-optimizer/                thuần TS + test: optimize.ts (gần nhất trước, mặc định),
                                     nearest-neighbor.ts, optimal.ts (vét cạn), plan.ts (ghép)
     road-distance/                  osrm.ts (gọi OSRM ở server) + client.ts, có test
-    route-algorithm.ts              công tắc ROUTE_ALGORITHM, có test
+    route-algorithm.ts              cách xếp chọn sẵn (ROUTE_ALGORITHM) + schema API, có test
     google-maps/                    build-links + test
     geocoding/                      parse-location + test (regex, không gọi mạng)
     validation/                     zod schema + resolver tự viết + test
@@ -664,8 +678,8 @@ docs/design.md  docs/database.md  docs/setup.md
 ```
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
-ROUTE_ALGORITHM=nearest   # nearest | optimal, chỉ đọc ở server (mục 6.4)
-OSRM_BASE_URL=            # trống = server demo OSRM, chỉ dùng khi optimal
+ROUTE_ALGORITHM=nearest   # cách xếp chọn sẵn: nearest | optimal, chỉ đọc ở server (6.4)
+OSRM_BASE_URL=            # trống = server demo OSRM; chỉ gọi khi chọn "Tối ưu đường thật"
 ```
 
 Hai biến Supabase là bắt buộc. Hai biến sau là tuỳ chọn, cho thử nghiệm mục 6.4; không

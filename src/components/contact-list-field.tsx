@@ -3,10 +3,7 @@
 import { useId, useState } from "react";
 import {
   AlertTriangle,
-  Check,
   ChevronRight,
-  Copy,
-  MessageCircle,
   Pencil,
   Plus,
   Trash2,
@@ -24,7 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { contactSchema } from "@/lib/validation/company";
-import { phoneForClipboard, zaloUrl } from "@/lib/companies/contact-links";
+import { CopyPhoneButton, ZaloButton } from "@/components/phone-actions";
 import { cn } from "@/lib/utils";
 import { vi } from "@/lib/i18n/vi";
 
@@ -193,30 +190,7 @@ function ContactActions({
   onDelete: () => void;
   onClose: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
   const phone = contact.phone?.trim() ?? "";
-  const zalo = phone ? zaloUrl(phone) : null;
-
-  async function copy() {
-    const text = phoneForClipboard(phone);
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      // Older in-app browsers refuse the Clipboard API; the hidden-textarea
-      // route still works in them.
-      const area = document.createElement("textarea");
-      area.value = text;
-      area.setAttribute("readonly", "");
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      document.execCommand("copy");
-      area.remove();
-    }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
-  }
 
   return (
     <>
@@ -231,38 +205,8 @@ function ContactActions({
 
       {phone && (
         <div className="grid grid-cols-2 gap-2">
-          <Button
-            asChild={Boolean(zalo)}
-            className="h-12 gap-2 font-semibold"
-            disabled={!zalo}
-          >
-            {zalo ? (
-              <a href={zalo} target="_blank" rel="noopener noreferrer">
-                <MessageCircle className="size-4" aria-hidden />
-                {vi.companyForm.openZalo}
-              </a>
-            ) : (
-              <span>
-                <MessageCircle className="size-4" aria-hidden />
-                {vi.companyForm.openZalo}
-              </span>
-            )}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-12 gap-2 font-semibold"
-            onClick={copy}
-          >
-            {copied ? (
-              <Check className="size-4" aria-hidden />
-            ) : (
-              <Copy className="size-4" aria-hidden />
-            )}
-            <span aria-live="polite">
-              {copied ? vi.companyForm.copied : vi.companyForm.copyPhone}
-            </span>
-          </Button>
+          <ZaloButton phone={phone} />
+          <CopyPhoneButton phone={phone} />
         </div>
       )}
 

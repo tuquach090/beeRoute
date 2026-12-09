@@ -4,13 +4,13 @@ import {
   fetchRoadMatrix,
 } from "@/lib/road-distance/osrm";
 import {
-  getRouteAlgorithm,
   routeMatrixRequestSchema,
   type RouteMatrixResponse,
 } from "@/lib/route-algorithm";
 
 /**
- * Road-distance matrix for the optimal-route experiment.
+ * Road-distance matrix for the "Tối ưu đường thật" choice on the route page.
+ * Only called when the rider picks it; the default order never touches it.
  *
  * Server-side so OSRM sees Vercel, not the rider's phone, and so the OSRM
  * address stays configuration (OSRM_BASE_URL) rather than something shipped
@@ -23,9 +23,6 @@ import {
 export async function POST(request: Request) {
   const fail = (status: number) =>
     Response.json({ ok: false } satisfies RouteMatrixResponse, { status });
-
-  // Off unless the switch says so, even though the page would not call it.
-  if (getRouteAlgorithm() !== "optimal") return fail(404);
 
   // The middleware already guards this path; checking again here is the
   // same belt-and-braces as the (app) layout (CLAUDE.md §5.1).

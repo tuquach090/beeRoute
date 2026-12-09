@@ -14,6 +14,7 @@ import {
   ExternalLink,
   Flag,
   Home,
+  ListOrdered,
   Loader2,
   MapPin,
   Navigation,
@@ -61,7 +62,10 @@ type Props = {
   companies: CompanyWithContacts[];
   /** For showing the picker grouped, like the companies page. */
   groups: GroupLite[];
-  /** From ROUTE_ALGORITHM, read on the server (src/lib/route-algorithm.ts). */
+  /**
+   * Which ordering is pre-selected, from ROUTE_ALGORITHM on the server. The
+   * rider can switch per route; their pick lives in the draft.
+   */
   algorithm: RouteAlgorithm;
   addedId?: string;
   /** Present when editing a saved trip rather than building an ad-hoc route. */
@@ -114,6 +118,8 @@ export function RouteForm({
     store.getSnapshot,
     store.getServerSnapshot,
   );
+  // The rider's pick for this route, else what ROUTE_ALGORITHM pre-selects.
+  const ordering = draft.ordering ?? algorithm;
   const geo = useCurrentLocation();
 
   const [computed, setComputed] = useState<Computed | null>(null);
@@ -284,7 +290,7 @@ export function RouteForm({
       }));
 
       let plan: RoutePlan;
-      if (algorithm === "optimal") {
+      if (ordering === "optimal") {
         // The experiment: road distances from OSRM via our server, then every
         // order tried here. Any failure lands on nearest-first instead.
         const road = await requestRoadMatrix([
@@ -439,6 +445,31 @@ export function RouteForm({
       </Section>
 
       <Section
+        icon={<ListOrdered className="size-4" />}
+        title={vi.route.ordering}
+      >
+        <div className="grid grid-cols-2 gap-2">
+          <ModeButton
+            active={ordering === "nearest"}
+            onClick={() => patch({ ordering: "nearest" })}
+          >
+            {vi.route.orderingNearest}
+          </ModeButton>
+          <ModeButton
+            active={ordering === "optimal"}
+            onClick={() => patch({ ordering: "optimal" })}
+          >
+            {vi.route.orderingOptimal}
+          </ModeButton>
+        </div>
+        <p className="text-muted-foreground mt-2 text-xs leading-5">
+          {ordering === "optimal"
+            ? vi.route.orderingOptimalHint
+            : vi.route.orderingNearestHint}
+        </p>
+      </Section>
+
+      <Section
         icon={<Crosshair className="size-4" />}
         title={vi.route.travelMode}
       >
@@ -504,7 +535,7 @@ export function RouteForm({
             )}
             {geo.pending
               ? vi.route.locating
-              : working && algorithm === "optimal"
+              : working && ordering === "optimal"
                 ? vi.route.fetchingRoad
                 : vi.route.optimize}
           </Button>

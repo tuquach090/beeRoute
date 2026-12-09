@@ -4,6 +4,9 @@ export type LatLng = { lat: number; lng: number };
 
 export type TravelMode = "two-wheeler" | "driving";
 
+/** Mirrors RouteAlgorithm in src/lib/route-algorithm.ts. */
+export type RouteOrdering = "nearest" | "optimal";
+
 export type RouteDraft = {
   startMode: EndpointMode;
   startAddress: string;
@@ -18,6 +21,11 @@ export type RouteDraft = {
   startSeeded: boolean;
   selectedIds: string[];
   travelMode: TravelMode;
+  /**
+   * How to order the stops, as the rider picked it on the page. Null until
+   * they pick, meaning "whatever ROUTE_ALGORITHM pre-selects".
+   */
+  ordering: RouteOrdering | null;
   /**
    * company id → the trip_stops row that already exists for it.
    *
@@ -35,6 +43,7 @@ export const EMPTY_DRAFT: RouteDraft = {
   startSeeded: false,
   selectedIds: [],
   travelMode: "two-wheeler",
+  ordering: null,
   stopIdByCompanyId: {},
 };
 

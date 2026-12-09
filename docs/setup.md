@@ -58,15 +58,16 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<Publishable key, dạng sb_publishable_…>
 Chỉ cần hai biến này. App không gọi dịch vụ bản đồ nào khác — vị trí lấy từ
 link Google Maps bạn dán vào.
 
-Tuỳ chọn, cho thử nghiệm xếp tuyến theo đường thật (CLAUDE.md mục 6.4):
+Tuỳ chọn, cho cách xếp theo đường thật (CLAUDE.md mục 6.4):
 
 ```
-ROUTE_ALGORITHM=optimal   # mặc định nearest
+ROUTE_ALGORITHM=optimal   # cách xếp được chọn sẵn; mặc định nearest
 OSRM_BASE_URL=            # trống = server demo công cộng, chỉ để thử
 ```
 
-Đổi hai biến này trên Vercel thì phải **Redeploy**. Bật `optimal` nghĩa là toạ độ các
-điểm giao được gửi tới server OSRM.
+Người dùng đổi cách xếp được ngay trên trang tối ưu, nên `ROUTE_ALGORITHM` chỉ quyết
+định lựa chọn nào được chọn sẵn. Đổi biến trên Vercel thì phải **Redeploy**. Mỗi lần
+người dùng chọn "Tối ưu đường thật", toạ độ các điểm giao được gửi tới server OSRM.
 
 Chỉ dùng key **publishable / anon**. Key **secret / service_role** bỏ qua mọi quy
 tắc RLS, không bao giờ đưa vào biến có tiền tố `NEXT_PUBLIC_` (Next sẽ nhúng thẳng

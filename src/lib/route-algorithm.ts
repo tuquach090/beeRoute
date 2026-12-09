@@ -1,12 +1,12 @@
 import { z } from "zod";
 
 /**
- * Which ordering the route page uses, from the ROUTE_ALGORITHM environment
- * variable — the ONLY place that choice is made, so switching back is a
- * config change, never a code change.
+ * The two ways the route page can order stops. Since 09/12/2026 the rider
+ * picks one on the page, per route; the ROUTE_ALGORITHM environment variable
+ * only sets which one is selected when they have not chosen.
  *
- *   nearest  (default) gần nhất trước on straight-line distance, entirely in
- *            the browser, no network. The app as it has always been.
+ *   nearest  gần nhất trước on straight-line distance, entirely in the
+ *            browser, no network. The app as it has always been.
  *   optimal  every order tried on OSRM road distances, the start doubling as
  *            the fixed end (src/lib/route-optimizer/plan.ts). Falls back to
  *            nearest whenever OSRM fails.
@@ -19,7 +19,10 @@ export function parseRouteAlgorithm(raw: string | undefined): RouteAlgorithm {
   return raw?.trim().toLowerCase() === "optimal" ? "optimal" : "nearest";
 }
 
-/** Server-side only: the variable is not NEXT_PUBLIC_, so the browser never sees it. */
+/**
+ * The pre-selected choice. Server-side only: the variable is not
+ * NEXT_PUBLIC_, so the page reads it on the server and passes it down.
+ */
 export function getRouteAlgorithm(): RouteAlgorithm {
   return parseRouteAlgorithm(process.env.ROUTE_ALGORITHM);
 }

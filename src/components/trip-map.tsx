@@ -7,6 +7,7 @@ import {
   type TravelMode,
 } from "@/lib/google-maps/build-links";
 import type { MapPoint } from "@/lib/trips/map-points";
+import { setStopDelivered } from "@/lib/trips/actions";
 import { vi } from "@/lib/i18n/vi";
 
 /**
@@ -19,11 +20,26 @@ const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
 
+/** What a pin's popup needs beyond the stop itself; changes as it is toggled. */
+type PinState = { delivered: boolean; busy: boolean; error: string | null };
+
+function pinIconHtml(number: number, delivered: boolean) {
+  return `<span class="${
+    delivered
+      ? "bg-accent text-accent-foreground"
+      : "bg-primary text-primary-foreground"
+  } tnum flex size-8 items-center justify-center rounded-full border-2 border-white text-sm font-bold shadow-md">${number}</span>`;
+}
+
 /**
  * A trip's stops as numbered pins on a map — positions only, no route lines
  * (owner's request, 08/12/2026; CLAUDE.md §4 used to rule a map out). Tapping
- * a pin shows the stop and a link to navigate there in Google Maps, which
- * still does the actual directions.
+ * a pin shows the stop, a button to mark it delivered (09/12/2026) and a link
+ * to navigate there in Google Maps, which still does the directions.
+ *
+ * Marking a stop delivered calls the same setStopDelivered action as the trip
+ * page and repaints only that pin and its popup: refreshing the page would
+ * rebuild the map and lose the rider's pan and zoom.
  *
  * Leaflet touches `window` as soon as it loads, so it is imported inside the
  * effect and never runs on the server.
@@ -52,28 +68,50 @@ export function TripMap({
         map,
       );
 
-      for (const p of points) {
-        const icon = L.divIcon({
+      const iconFor = (p: MapPoint, delivered: boolean) =>
+        L.divIcon({
           // Empty className drops Leaflet's default white square.
           className: "",
-          html: `<span class="${
-            p.delivered
-              ? "bg-accent text-accent-foreground"
-              : "bg-primary text-primary-foreground"
-          } tnum flex size-8 items-center justify-center rounded-full border-2 border-white text-sm font-bold shadow-md">${p.number}</span>`,
+          html: pinIconHtml(p.number, delivered),
           iconSize: [32, 32],
           iconAnchor: [16, 16],
           popupAnchor: [0, -16],
         });
 
-        L.marker([p.lat, p.lng], {
-          icon,
+      for (const p of points) {
+        const state: PinState = {
+          delivered: p.delivered,
+          busy: false,
+          error: null,
+        };
+
+        const marker = L.marker([p.lat, p.lng], {
+          icon: iconFor(p, state.delivered),
           title: `${p.number}. ${p.name}`,
           // Later stops on top, so a cluster reads in route order.
           zIndexOffset: p.number,
-        })
-          .addTo(map)
-          .bindPopup(() => popupFor(p, travelMode));
+        }).addTo(map);
+
+        // Re-run each time the popup opens or is updated, so it always shows
+        // the pin's current state.
+        const repaint = () => {
+          marker.setIcon(iconFor(p, state.delivered));
+          marker.getPopup()?.update();
+        };
+
+        const toggle = async () => {
+          if (state.busy) return;
+          state.busy = true;
+          state.error = null;
+          repaint();
+          const result = await setStopDelivered(p.id, !state.delivered);
+          state.busy = false;
+          if (result.ok) state.delivered = !state.delivered;
+          else state.error = result.message;
+          if (!cancelled) repaint();
+        };
+
+        marker.bindPopup(() => popupFor(p, state, travelMode, toggle));
       }
 
       const bounds = L.latLngBounds(points.map((p) => [p.lat, p.lng]));
@@ -111,7 +149,12 @@ export function TripMap({
  * addresses are typed by the rider (or pasted from Maps) and must not be
  * able to inject markup.
  */
-function popupFor(p: MapPoint, travelMode: TravelMode): HTMLElement {
+function popupFor(
+  p: MapPoint,
+  state: PinState,
+  travelMode: TravelMode,
+  onToggle: () => void,
+): HTMLElement {
   const root = document.createElement("div");
   root.className = "space-y-1 text-sm";
 
@@ -125,7 +168,38 @@ function popupFor(p: MapPoint, travelMode: TravelMode): HTMLElement {
 
   const status = document.createElement("p");
   status.className = "text-xs font-medium";
-  status.textContent = p.delivered ? vi.tripMap.delivered : vi.tripMap.pending;
+  status.textContent = state.delivered
+    ? vi.tripMap.delivered
+    : vi.tripMap.pending;
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.disabled = state.busy;
+  // 44px tall: it is tapped with a thumb on a map that also pans.
+  button.className = `mt-2 block min-h-11 w-full rounded-lg px-3 text-sm font-semibold disabled:opacity-60 ${
+    state.delivered
+      ? "border border-input bg-card text-foreground"
+      : "bg-primary text-primary-foreground"
+  }`;
+  button.textContent = state.busy
+    ? vi.tripMap.saving
+    : state.delivered
+      ? vi.tripMap.markPending
+      : vi.tripMap.markDelivered;
+  button.addEventListener("click", (e) => {
+    // Keep the tap from also reaching the map underneath.
+    e.stopPropagation();
+    onToggle();
+  });
+
+  const parts: HTMLElement[] = [title, address, status, button];
+
+  if (state.error) {
+    const error = document.createElement("p");
+    error.className = "text-destructive text-xs";
+    error.textContent = state.error;
+    parts.push(error);
+  }
 
   const link = document.createElement("a");
   link.href = buildSingleStopLink(
@@ -136,7 +210,8 @@ function popupFor(p: MapPoint, travelMode: TravelMode): HTMLElement {
   link.rel = "noopener noreferrer";
   link.className = "inline-block pt-1 font-semibold";
   link.textContent = vi.route.openThisStop;
+  parts.push(link);
 
-  root.append(title, address, status, link);
+  root.append(...parts);
   return root;
 }

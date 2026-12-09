@@ -91,6 +91,13 @@ export const vi = {
     roadFallback:
       "Không lấy được khoảng cách đường thật nên đã xếp theo kiểu gần trước, xa sau.",
     fetchingRoad: "Đang lấy khoảng cách đường thật…",
+    ordering: "Cách xếp thứ tự",
+    orderingNearest: "Gần trước",
+    orderingOptimal: "Tối ưu đường thật",
+    orderingNearestHint:
+      "Từ điểm xuất phát tới điểm gần nhất, rồi luôn tới điểm gần điểm vừa giao nhất. Xếp ngay trên máy, không cần mạng.",
+    orderingOptimalHint:
+      "Lấy khoảng cách theo đường thật (đường ô tô) và thử mọi thứ tự, có tính quãng quay về điểm xuất phát. Cần mạng; lỗi thì tự xếp theo gần trước.",
     straightLineNote:
       "Khoảng cách đường chim bay, chỉ dùng để sắp thứ tự. Đường đi thật do Google Maps tính.",
     openInMaps: "Mở cả tuyến trên Google Maps",
@@ -226,7 +233,9 @@ export const vi = {
     editContact: "Sửa",
     saveContact: "Lưu liên hệ",
     openZalo: "Mở Zalo",
+    openZaloFor: (phone: string) => `Mở Zalo với số ${phone}`,
     copyPhone: "Chép số",
+    copyPhoneFor: (phone: string) => `Chép số ${phone}`,
     copied: "Đã chép",
     contactEmptyError: "Nhập tên hoặc số điện thoại.",
     note: "Ghi chú",
@@ -323,6 +332,9 @@ export const vi = {
     delivered: "Đã giao",
     note: "Chỉ hiện vị trí các điểm, không phải đường đi.",
     empty: "Chuyến này không có điểm nào để hiện trên bản đồ.",
+    markDelivered: "Đánh dấu đã giao",
+    markPending: "Bỏ đánh dấu đã giao",
+    saving: "Đang lưu…",
   },
   tripDetail: {
     edit: "Sửa tuyến",

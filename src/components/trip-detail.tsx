@@ -31,6 +31,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { PhotoUploader } from "@/components/photo-uploader";
+import { CopyPhoneButton, ZaloButton } from "@/components/phone-actions";
 import {
   deleteTrip,
   setStopDelivered,
@@ -442,26 +443,34 @@ function StopRow({
   );
 }
 
+/**
+ * One row per contact: the number itself calls (one tap, as before), with
+ * Zalo and copy beside it — the same two actions as the company form's popup.
+ */
 function ContactList({ contacts }: { contacts: TripStopView["contacts"] }) {
   return (
-    <ul className="space-y-1">
+    <ul className="space-y-1.5">
       {contacts.map((c) => (
-        <li key={c.id}>
+        <li key={c.id} className="flex items-center gap-1.5">
           {c.phone ? (
-            <a
-              href={`tel:${c.phone}`}
-              className="text-primary inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
-            >
-              <Phone className="size-3.5" aria-hidden />
-              <span className="tnum">{c.phone}</span>
-              {c.contact_name && (
-                <span className="text-muted-foreground font-normal">
-                  · {c.contact_name}
-                </span>
-              )}
-            </a>
+            <>
+              <a
+                href={`tel:${c.phone}`}
+                className="text-primary dark:text-brand-light hover:bg-muted flex min-h-10 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 text-sm font-medium"
+              >
+                <Phone className="size-3.5 shrink-0" aria-hidden />
+                <span className="tnum shrink-0">{c.phone}</span>
+                {c.contact_name && (
+                  <span className="text-muted-foreground truncate font-normal">
+                    · {c.contact_name}
+                  </span>
+                )}
+              </a>
+              <ZaloButton phone={c.phone} compact />
+              <CopyPhoneButton phone={c.phone} compact />
+            </>
           ) : (
-            <span className="text-muted-foreground inline-flex items-center gap-1.5 text-sm">
+            <span className="text-muted-foreground inline-flex min-h-10 items-center gap-1.5 px-1 text-sm">
               <Phone className="size-3.5" aria-hidden />
               {c.contact_name}
             </span>
