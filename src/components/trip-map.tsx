@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import "leaflet/dist/leaflet.css";
 import {
   buildSingleStopLink,
   type TravelMode,
 } from "@/lib/google-maps/build-links";
-import type { MapContact, MapPoint } from "@/lib/trips/map-points";
-import { phoneForClipboard, zaloUrl } from "@/lib/companies/contact-links";
-import { copyText } from "@/lib/clipboard";
+import type { MapPoint } from "@/lib/trips/map-points";
+import { ContactRows } from "@/components/contact-rows";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { setStopDelivered } from "@/lib/trips/actions";
 import { vi } from "@/lib/i18n/vi";
 
@@ -54,6 +60,8 @@ export function TripMap({
   travelMode: TravelMode;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  // The stop whose contacts sheet is open, opened from a pin's popup.
+  const [contactsOf, setContactsOf] = useState<MapPoint | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -115,11 +123,14 @@ export function TripMap({
 
         // Wide enough for the two actions side by side; tall stops (many
         // contacts) scroll inside the popup instead of running off screen.
-        marker.bindPopup(() => popupFor(p, state, travelMode, toggle), {
-          minWidth: 260,
-          maxWidth: 300,
-          maxHeight: 380,
-        });
+        marker.bindPopup(
+          () => popupFor(p, state, travelMode, toggle, () => setContactsOf(p)),
+          {
+            minWidth: 260,
+            maxWidth: 300,
+            maxHeight: 380,
+          },
+        );
       }
 
       const bounds = L.latLngBounds(points.map((p) => [p.lat, p.lng]));
@@ -142,13 +153,32 @@ export function TripMap({
   }
 
   return (
-    <div
-      ref={containerRef}
-      role="region"
-      aria-label={vi.tripMap.title}
-      // Below the app header, sticky search-free, above the tab bar.
-      className="bg-muted relative z-0 h-[calc(100dvh-15rem)] min-h-80 w-full overflow-hidden rounded-2xl border"
-    />
+    <>
+      <div
+        ref={containerRef}
+        role="region"
+        aria-label={vi.tripMap.title}
+        // Below the app header, sticky search-free, above the tab bar.
+        className="bg-muted relative z-0 h-[calc(100dvh-15rem)] min-h-80 w-full overflow-hidden rounded-2xl border"
+      />
+
+      <Dialog
+        open={contactsOf !== null}
+        onOpenChange={(open) => !open && setContactsOf(null)}
+      >
+        <DialogContent className="max-h-[85dvh] max-w-sm overflow-y-auto rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-left">
+              {contactsOf && `${contactsOf.number}. ${contactsOf.name}`}
+            </DialogTitle>
+            <DialogDescription className="text-left">
+              {vi.tripMap.contactsHint}
+            </DialogDescription>
+          </DialogHeader>
+          {contactsOf && <ContactRows contacts={contactsOf.contacts} />}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -162,6 +192,7 @@ function popupFor(
   state: PinState,
   travelMode: TravelMode,
   onToggle: () => void,
+  onShowContacts: () => void,
 ): HTMLElement {
   const root = document.createElement("div");
   root.className = "space-y-1 text-sm";
@@ -223,7 +254,21 @@ function popupFor(
   actions.append(link, button);
 
   const parts: HTMLElement[] = [title, address, status];
-  if (p.contacts.length > 0) parts.push(contactsSection(p.contacts));
+
+  // Contacts sit behind one button rather than listed in the pin: a list
+  // made the popup tall and crowded on a phone (owner, 09/12/2026).
+  if (p.contacts.length > 0) {
+    const contacts = document.createElement("button");
+    contacts.type = "button";
+    contacts.className = `${actionBase} ${outline} mt-2 w-full gap-1.5`;
+    contacts.textContent = vi.tripMap.contacts(p.contacts.length);
+    contacts.addEventListener("click", (e) => {
+      e.stopPropagation();
+      onShowContacts();
+    });
+    parts.push(contacts);
+  }
+
   parts.push(actions);
 
   if (state.error) {
@@ -235,83 +280,4 @@ function popupFor(
 
   root.append(...parts);
   return root;
-}
-
-/**
- * The stop's contacts, each a row: the number calls on tap, with Zalo and
- * copy beside it — the same three actions as the trip page. Ruled off above
- * and below so a tap meant for a contact cannot land on "Giao xong".
- * Fixed light colours, like the rest of the popup.
- */
-function contactsSection(contacts: MapContact[]): HTMLElement {
-  const section = document.createElement("div");
-  section.className = "my-2 space-y-1.5 border-y border-[#DCE3F2] py-2";
-
-  const heading = document.createElement("p");
-  heading.className = "text-xs font-semibold";
-  heading.textContent = vi.route.contacts;
-  section.append(heading);
-
-  const small =
-    "flex h-10 shrink-0 items-center justify-center rounded-lg border border-[#878FA3] bg-white px-2.5 text-xs font-semibold text-ink! no-underline!";
-
-  for (const c of contacts) {
-    const row = document.createElement("div");
-    row.className = "flex items-center gap-1.5";
-
-    const phone = c.phone?.trim() ?? "";
-    if (phone) {
-      const call = document.createElement("a");
-      call.href = `tel:${phoneForClipboard(phone)}`;
-      call.className =
-        "flex min-h-10 min-w-0 flex-1 flex-col justify-center text-sm font-semibold text-brand! no-underline!";
-      const number = document.createElement("span");
-      number.className = "tnum";
-      number.textContent = phone;
-      call.append(number);
-      if (c.contact_name) {
-        const name = document.createElement("span");
-        name.className = "truncate text-xs font-normal text-[#5A6479]";
-        name.textContent = c.contact_name;
-        call.append(name);
-      }
-      row.append(call);
-
-      const zalo = zaloUrl(phone);
-      if (zalo) {
-        const z = document.createElement("a");
-        z.href = zalo;
-        z.target = "_blank";
-        z.rel = "noopener noreferrer";
-        z.className = small;
-        z.textContent = "Zalo";
-        z.setAttribute("aria-label", vi.companyForm.openZaloFor(phone));
-        row.append(z);
-      }
-
-      const copy = document.createElement("button");
-      copy.type = "button";
-      copy.className = small;
-      copy.textContent = vi.tripMap.copy;
-      copy.setAttribute("aria-label", vi.companyForm.copyPhoneFor(phone));
-      copy.addEventListener("click", async (e) => {
-        e.stopPropagation();
-        await copyText(phoneForClipboard(phone));
-        copy.textContent = vi.companyForm.copied;
-        window.setTimeout(() => {
-          copy.textContent = vi.tripMap.copy;
-        }, 1500);
-      });
-      row.append(copy);
-    } else {
-      const name = document.createElement("span");
-      name.className = "min-h-10 py-2 text-sm text-[#5A6479]";
-      name.textContent = c.contact_name ?? "";
-      row.append(name);
-    }
-
-    section.append(row);
-  }
-
-  return section;
 }

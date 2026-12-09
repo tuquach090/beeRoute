@@ -262,10 +262,11 @@ nền nhạt + viền xanh chứ không tô đặc, để màu các vạch khôn
 **Bản đồ chuyến** (`/trips/[id]/map`, thêm 08/12/2026): nút **Bản đồ** ở đầu trang xem
 chuyến mở một trang riêng hiện **các điểm đến** của chuyến thành ghim tròn **có số đúng
 thứ tự trong danh sách** (xanh = chưa giao, vàng mật = đã giao), **không nối đường đi**,
-**không hiện điểm xuất phát** (chủ dự án chọn). Bấm ghim hiện tên, địa chỉ, trạng thái, **danh sách liên hệ**
-(thêm 09/12/2026: mỗi số một dòng — bấm số là gọi, bên cạnh **Zalo** và **Chép**, như
-trang chuyến; liên hệ đọc sống từ `companies`; có đường kẻ trên dưới ngăn với hai nút
-bên dưới; popup quá cao thì cuộn bên trong, tối đa 380px), và **hai nút
+**không hiện điểm xuất phát** (chủ dự án chọn). Bấm ghim hiện tên, địa chỉ, trạng thái, nút **Liên hệ (n)**
+(thêm 09/12/2026; chỉ hiện khi có liên hệ) mở một hộp riêng liệt kê các số — bấm số là
+gọi, bên cạnh **Zalo** và **Chép số**, dùng chung `src/components/contact-rows.tsx` với
+trang chuyến, liên hệ đọc sống từ `companies`. Không liệt kê thẳng trong ghim nữa vì làm
+popup cao và chật trên điện thoại. Rồi tới **hai nút
 ngang nhau, cùng cỡ, cạnh nhau có khoảng hở**: **Dẫn đường** (sang Google Maps) và **Giao
 xong / Bỏ giao xong** (thêm 09/12/2026, gọi cùng `setStopDelivered` với trang chuyến; chỉ
 vẽ lại đúng ghim đó và popup, **không** tải lại trang để không mất vị trí đang kéo/phóng).
@@ -647,6 +648,7 @@ src/
     gate-photo-field.tsx            ảnh mã vào cổng trong form công ty
     contact-list-field.tsx          danh sách liên hệ + popup Zalo / chép số / sửa / xoá
     phone-actions.tsx               nút Zalo + Chép số dùng chung (form + trang chuyến)
+    contact-rows.tsx                các dòng liên hệ: gọi + Zalo + chép (trang chuyến + bản đồ)
     trip-map.tsx                    bản đồ Leaflet, ghim có số
     settings-form.tsx
     address-input.tsx  account-menu.tsx  bottom-tabs.tsx

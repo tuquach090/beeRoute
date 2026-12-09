@@ -14,7 +14,6 @@ import {
   MapPin,
   Navigation,
   Pencil,
-  Phone,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,7 +30,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { PhotoUploader } from "@/components/photo-uploader";
-import { CopyPhoneButton, ZaloButton } from "@/components/phone-actions";
+import { ContactRows } from "@/components/contact-rows";
 import {
   deleteTrip,
   setStopDelivered,
@@ -372,7 +371,7 @@ function StopRow({
           </p>
         )}
 
-        {stop.contacts.length > 0 && <ContactList contacts={stop.contacts} />}
+        {stop.contacts.length > 0 && <ContactRows contacts={stop.contacts} />}
 
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm" className="gap-1.5">
@@ -444,44 +443,6 @@ function StopRow({
 }
 
 /**
- * One row per contact: the number itself calls (one tap, as before), with
- * Zalo and copy beside it — the same two actions as the company form's popup.
- */
-function ContactList({ contacts }: { contacts: TripStopView["contacts"] }) {
-  return (
-    <ul className="space-y-1.5">
-      {contacts.map((c) => (
-        <li key={c.id} className="flex items-center gap-1.5">
-          {c.phone ? (
-            <>
-              <a
-                href={`tel:${c.phone}`}
-                className="text-primary dark:text-brand-light hover:bg-muted flex min-h-10 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 text-sm font-medium"
-              >
-                <Phone className="size-3.5 shrink-0" aria-hidden />
-                <span className="tnum shrink-0">{c.phone}</span>
-                {c.contact_name && (
-                  <span className="text-muted-foreground truncate font-normal">
-                    · {c.contact_name}
-                  </span>
-                )}
-              </a>
-              <ZaloButton phone={c.phone} compact />
-              <CopyPhoneButton phone={c.phone} compact />
-            </>
-          ) : (
-            <span className="text-muted-foreground inline-flex min-h-10 items-center gap-1.5 px-1 text-sm">
-              <Phone className="size-3.5" aria-hidden />
-              {c.contact_name}
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/**
  * Everything the rider needs at the gate, behind the stop's name: today's
  * company record, not the snapshot the trip was saved with.
  */
@@ -542,7 +503,7 @@ function CompanyInfoDialog({
         {contacts.length > 0 && (
           <section className="space-y-2">
             <h3 className="text-sm font-semibold">{vi.route.contacts}</h3>
-            <ContactList contacts={contacts} />
+            <ContactRows contacts={contacts} />
           </section>
         )}
 
