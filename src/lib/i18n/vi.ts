@@ -332,8 +332,9 @@ export const vi = {
     delivered: "Đã giao",
     note: "Chỉ hiện vị trí các điểm, không phải đường đi.",
     empty: "Chuyến này không có điểm nào để hiện trên bản đồ.",
-    markDelivered: "Đánh dấu đã giao",
-    markPending: "Bỏ đánh dấu đã giao",
+    navigate: "Dẫn đường",
+    markDelivered: "Giao xong",
+    markPending: "Bỏ giao xong",
     saving: "Đang lưu…",
   },
   tripDetail: {

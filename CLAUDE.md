@@ -262,10 +262,13 @@ nền nhạt + viền xanh chứ không tô đặc, để màu các vạch khôn
 **Bản đồ chuyến** (`/trips/[id]/map`, thêm 08/12/2026): nút **Bản đồ** ở đầu trang xem
 chuyến mở một trang riêng hiện **các điểm đến** của chuyến thành ghim tròn **có số đúng
 thứ tự trong danh sách** (xanh = chưa giao, vàng mật = đã giao), **không nối đường đi**,
-**không hiện điểm xuất phát** (chủ dự án chọn). Bấm ghim hiện tên, địa chỉ, nút **Đánh dấu đã giao /
-Bỏ đánh dấu** (thêm 09/12/2026, gọi cùng `setStopDelivered` với trang chuyến; chỉ vẽ lại
-đúng ghim đó và popup, **không** tải lại trang để không mất vị trí đang kéo/phóng) và
-link "Dẫn tới điểm này" sang Google Maps. Dùng **Leaflet + OpenStreetMap**, toạ độ lấy từ snapshot
+**không hiện điểm xuất phát** (chủ dự án chọn). Bấm ghim hiện tên, địa chỉ, trạng thái, và **hai nút
+ngang nhau, cùng cỡ, cạnh nhau có khoảng hở**: **Dẫn đường** (sang Google Maps) và **Giao
+xong / Bỏ giao xong** (thêm 09/12/2026, gọi cùng `setStopDelivered` với trang chuyến; chỉ
+vẽ lại đúng ghim đó và popup, **không** tải lại trang để không mất vị trí đang kéo/phóng).
+Hai nút để cạnh nhau chứ không chồng lên nhau, vì nút to nằm sát link nhỏ làm bấm nhầm.
+Popup Leaflet luôn nền trắng kể cả giao diện tối, nên màu nút trong popup **cố định**
+(`text-ink`, `bg-brand`, viền `#878FA3`), không dùng token đổi theo giao diện. Dùng **Leaflet + OpenStreetMap**, toạ độ lấy từ snapshot
 `trip_stops`. Leaflet chỉ nạp trong `useEffect` (nó đụng `window` ngay khi load); popup
 dựng bằng `textContent`, không chuỗi HTML, vì tên/địa chỉ do người dùng gõ. Điểm có toạ
 độ hỏng bị bỏ khỏi bản đồ nhưng **vẫn giữ số của nó** để ghim khớp với dòng trong danh

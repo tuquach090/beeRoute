@@ -111,7 +111,11 @@ export function TripMap({
           if (!cancelled) repaint();
         };
 
-        marker.bindPopup(() => popupFor(p, state, travelMode, toggle));
+        // Wide enough for the two actions side by side.
+        marker.bindPopup(() => popupFor(p, state, travelMode, toggle), {
+          minWidth: 240,
+          maxWidth: 300,
+        });
       }
 
       const bounds = L.latLngBounds(points.map((p) => [p.lat, p.lng]));
@@ -172,15 +176,33 @@ function popupFor(
     ? vi.tripMap.delivered
     : vi.tripMap.pending;
 
+  // The two actions sit side by side, the same size, with a gap between, so
+  // a thumb aimed at one cannot land on the other (owner's report,
+  // 09/12/2026: a big button stacked right on top of a small link invited
+  // mis-taps). Colours are fixed for the light popup: Leaflet draws it white
+  // in both themes, so theme tokens like bg-card would go dark inside it.
+  const actionBase =
+    "flex min-h-11 items-center justify-center rounded-lg px-2 text-center text-sm font-semibold leading-tight";
+  const outline = "border border-[#878FA3] bg-white text-ink!";
+  const solid = "bg-brand text-white!";
+
+  const link = document.createElement("a");
+  link.href = buildSingleStopLink(
+    { location: { lat: p.lat, lng: p.lng }, name: p.name, address: p.address },
+    travelMode,
+  );
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  // `!` beats Leaflet's own `.leaflet-container a` colour.
+  link.className = `${actionBase} ${outline} no-underline!`;
+  link.textContent = vi.tripMap.navigate;
+
   const button = document.createElement("button");
   button.type = "button";
   button.disabled = state.busy;
-  // 44px tall: it is tapped with a thumb on a map that also pans.
-  button.className = `mt-2 block min-h-11 w-full rounded-lg px-3 text-sm font-semibold disabled:opacity-60 ${
-    state.delivered
-      ? "border border-input bg-card text-foreground"
-      : "bg-primary text-primary-foreground"
-  }`;
+  button.className = `${actionBase} ${
+    state.delivered ? outline : solid
+  } disabled:opacity-60`;
   button.textContent = state.busy
     ? vi.tripMap.saving
     : state.delivered
@@ -192,7 +214,11 @@ function popupFor(
     onToggle();
   });
 
-  const parts: HTMLElement[] = [title, address, status, button];
+  const actions = document.createElement("div");
+  actions.className = "grid grid-cols-2 gap-3 pt-2";
+  actions.append(link, button);
+
+  const parts: HTMLElement[] = [title, address, status, actions];
 
   if (state.error) {
     const error = document.createElement("p");
@@ -200,17 +226,6 @@ function popupFor(
     error.textContent = state.error;
     parts.push(error);
   }
-
-  const link = document.createElement("a");
-  link.href = buildSingleStopLink(
-    { location: { lat: p.lat, lng: p.lng }, name: p.name, address: p.address },
-    travelMode,
-  );
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.className = "inline-block pt-1 font-semibold";
-  link.textContent = vi.route.openThisStop;
-  parts.push(link);
 
   root.append(...parts);
   return root;
