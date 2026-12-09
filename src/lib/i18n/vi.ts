@@ -333,6 +333,7 @@ export const vi = {
     note: "Chỉ hiện vị trí các điểm, không phải đường đi.",
     empty: "Chuyến này không có điểm nào để hiện trên bản đồ.",
     navigate: "Dẫn đường",
+    copy: "Chép",
     markDelivered: "Giao xong",
     markPending: "Bỏ giao xong",
     saving: "Đang lưu…",

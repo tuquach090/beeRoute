@@ -262,7 +262,10 @@ nền nhạt + viền xanh chứ không tô đặc, để màu các vạch khôn
 **Bản đồ chuyến** (`/trips/[id]/map`, thêm 08/12/2026): nút **Bản đồ** ở đầu trang xem
 chuyến mở một trang riêng hiện **các điểm đến** của chuyến thành ghim tròn **có số đúng
 thứ tự trong danh sách** (xanh = chưa giao, vàng mật = đã giao), **không nối đường đi**,
-**không hiện điểm xuất phát** (chủ dự án chọn). Bấm ghim hiện tên, địa chỉ, trạng thái, và **hai nút
+**không hiện điểm xuất phát** (chủ dự án chọn). Bấm ghim hiện tên, địa chỉ, trạng thái, **danh sách liên hệ**
+(thêm 09/12/2026: mỗi số một dòng — bấm số là gọi, bên cạnh **Zalo** và **Chép**, như
+trang chuyến; liên hệ đọc sống từ `companies`; có đường kẻ trên dưới ngăn với hai nút
+bên dưới; popup quá cao thì cuộn bên trong, tối đa 380px), và **hai nút
 ngang nhau, cùng cỡ, cạnh nhau có khoảng hở**: **Dẫn đường** (sang Google Maps) và **Giao
 xong / Bỏ giao xong** (thêm 09/12/2026, gọi cùng `setStopDelivered` với trang chuyến; chỉ
 vẽ lại đúng ghim đó và popup, **không** tải lại trang để không mất vị trí đang kéo/phóng).
@@ -669,6 +672,7 @@ src/
     route-draft.ts                  sessionStorage store, tách ngăn theo chuyến
     use-current-location.ts         Geolocation API
     use-visual-viewport.ts          phần màn hình bàn phím không che
+    clipboard.ts                    chép chữ, có đường lùi cho trình duyệt trong app
   types/database.ts
 middleware.ts
 supabase/migrations/

@@ -49,6 +49,25 @@ describe("tripMapPoints", () => {
     ]);
   });
 
+  it("carries each stop's contacts, dropping empty rows", () => {
+    const [p] = tripMapPoints([
+      {
+        ...stop("a", 0, 10.8, 106.7),
+        contacts: [
+          { id: "c1", contact_name: "Bảo vệ", phone: "0901234567" },
+          { id: "c2", contact_name: null, phone: null },
+          { id: "c3", contact_name: "Kho", phone: null },
+        ],
+      },
+    ]);
+    expect(p.contacts.map((c) => c.id)).toEqual(["c1", "c3"]);
+  });
+
+  it("gives an empty contact list when the stop has none", () => {
+    const [p] = tripMapPoints([stop("a", 0, 10.8, 106.7)]);
+    expect(p.contacts).toEqual([]);
+  });
+
   it("gives nothing for a trip with no stops", () => {
     expect(tripMapPoints([])).toEqual([]);
   });

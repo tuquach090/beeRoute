@@ -1,3 +1,9 @@
+export type MapContact = {
+  id: string;
+  contact_name: string | null;
+  phone: string | null;
+};
+
 export type MapPoint = {
   id: string;
   /** The number on the pin: the stop's place in the route, from 1. */
@@ -7,6 +13,8 @@ export type MapPoint = {
   lat: number;
   lng: number;
   delivered: boolean;
+  /** Today's contacts from the live company row, as on the trip page. */
+  contacts: MapContact[];
 };
 
 type StopLike = {
@@ -17,6 +25,7 @@ type StopLike = {
   lat: number;
   lng: number;
   delivered_at: string | null;
+  contacts?: MapContact[];
 };
 
 /**
@@ -36,6 +45,8 @@ export function tripMapPoints(stops: StopLike[]): MapPoint[] {
       lat: s.lat,
       lng: s.lng,
       delivered: s.delivered_at !== null,
+      // Nameless, numberless rows say nothing on a pin.
+      contacts: (s.contacts ?? []).filter((c) => c.phone || c.contact_name),
     }))
     .filter(
       (p) =>

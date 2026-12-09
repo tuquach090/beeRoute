@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Copy, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { phoneForClipboard, zaloUrl } from "@/lib/companies/contact-links";
+import { copyText } from "@/lib/clipboard";
 import { vi } from "@/lib/i18n/vi";
 
 /**
@@ -13,24 +14,6 @@ import { vi } from "@/lib/i18n/vi";
  * `compact` is the icon-sized version for a row of contacts; otherwise the
  * full-width labelled button for a popup.
  */
-
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    // Older in-app browsers refuse the Clipboard API; the hidden-textarea
-    // route still works in them.
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.select();
-    document.execCommand("copy");
-    area.remove();
-  }
-}
 
 export function ZaloButton({
   phone,
