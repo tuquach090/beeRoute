@@ -190,14 +190,24 @@ export const vi = {
   scan: {
     open: "Chụp ảnh để lấy thông tin",
     title: "Lấy thông tin từ ảnh",
-    hint: "Chụp danh thiếp, biển hiệu hoặc phiếu giao hàng. App đọc chữ trong ảnh thành từng dòng để mày chép hoặc gán vào tên công ty, địa chỉ, số điện thoại…",
+    hint: "Chụp phiếu giao hàng, danh thiếp hoặc biển hiệu. App đọc chữ trong ảnh thành từng dòng để mày chép hoặc gán vào tên công ty, địa chỉ, số điện thoại…",
     privacy:
       "Đọc chữ ngay trên điện thoại, không gửi ảnh đi đâu và không lưu ảnh. Lần đầu cần tải bộ đọc chữ khoảng 10MB.",
     photoAlt: "Ảnh vừa chụp",
+    opening: "Đang mở ảnh…",
+    cropHint:
+      "Kéo khung ôm sát phần có tên, địa chỉ, số điện thoại — bỏ nền và phần không cần. Chữ phải nằm ngang: ảnh bị dọc thì bấm Xoay.",
+    frameLabel: "Khung chọn vùng đọc chữ",
+    rotate: "Xoay",
+    wholePhoto: "Cả ảnh",
+    read: "Đọc chữ",
+    recrop: "Cắt lại khung",
+    preparing: "Đang làm rõ ảnh…",
     loadingEngine: "Đang tải bộ đọc chữ… (chỉ lâu ở lần đầu)",
     reading: (percent: number) => `Đang đọc chữ… ${percent}%`,
     nothingFound:
-      "Không đọc được chữ nào. Chụp gần hơn, đủ sáng và giữ máy thẳng rồi thử lại.",
+      "Không đọc được chữ nào. Kéo khung sát phần chữ hơn, xoay cho chữ nằm ngang, hoặc chụp lại gần hơn và đủ sáng.",
+    unclearLines: (n: number) => `Dòng đọc không rõ (${n}) — bấm để xem`,
     failed: "Không đọc được ảnh. Thử lại.",
     tryAgain: "Chụp lại",
     retake: "Chụp ảnh khác",

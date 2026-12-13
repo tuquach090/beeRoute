@@ -6,8 +6,11 @@ import {
   Camera,
   Check,
   Copy,
+  Crop,
   ImagePlus,
   Loader2,
+  Maximize,
+  RotateCw,
   ScanText,
 } from "lucide-react";
 import {
@@ -23,20 +26,22 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { compressImage } from "@/lib/images/compress";
+import { PhotoCropper } from "@/components/photo-cropper";
 import { copyText } from "@/lib/clipboard";
 import {
   LINE_FIELDS,
   buildScanResult,
   copyTextFor,
-  guessField,
-  splitOcrLines,
+  guessFields,
   type LineField,
   type ScanResult,
   type ScannedLine,
 } from "@/lib/ocr/card-text";
+import { FULL_CROP, rotateCropClockwise, type CropBox } from "@/lib/ocr/crop";
+import { rotateClockwise, type Rotation } from "@/lib/ocr/preprocess";
 import {
-  readTextFromImage,
+  loadPhoto,
+  readPhoto,
   releaseOcr,
   type OcrProgress,
 } from "@/lib/ocr/recognize";
@@ -46,18 +51,32 @@ import { vi } from "@/lib/i18n/vi";
 
 type Stage =
   | { kind: "pick" }
+  | { kind: "loading" }
+  | { kind: "crop" }
   | { kind: "reading"; progress: OcrProgress | null }
   | { kind: "review" }
   | { kind: "error"; message: string };
 
+/** A line read off the photo, as the rider is editing it. */
+type Row = ScannedLine & { unclear: boolean };
+
+/** Header, hint, buttons and footer around the photo while framing. */
+const CROP_CHROME_PX = 250;
+
 /**
  * "Chụp ảnh để lấy thông tin" on the new-company page (owner, 13/12/2026).
  *
- * Photo → text read on the phone (src/lib/ocr/recognize.ts, no AI, nothing
- * uploaded) → one row per line. Each row can be corrected, copied, and given
- * a field; several rows can be ticked and given a field at once. Each row
- * arrives with a guessed field as a starting point. "Điền vào form" hands the
- * result to the company form, which fills its fields and appends contacts.
+ * Photo → the rider frames the slip and turns it upright → text read on the
+ * phone (src/lib/ocr/recognize.ts, no AI, nothing uploaded) → one row per
+ * line. Each row can be corrected, copied, and given a field; several rows
+ * can be ticked and given a field at once. Each row arrives with a guessed
+ * field as a starting point, and lines the reader was unsure of are folded
+ * away. "Điền vào form" hands the result to the company form, which fills its
+ * fields and appends contacts.
+ *
+ * The framing step is there because the real photos are delivery notes in a
+ * plastic bag on a carpet or a motorbike seat (owner's samples, 13/12/2026):
+ * read whole, the background drowned the slip.
  *
  * Full screen from the top like the route picker, so row inputs stay above
  * the keyboard. The photo is never saved anywhere.
@@ -70,32 +89,42 @@ export function ScanCardSheet({
   const viewport = useVisualViewport();
   const [open, setOpen] = useState(false);
   const [stage, setStage] = useState<Stage>({ kind: "pick" });
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
-  const [lines, setLines] = useState<ScannedLine[]>([]);
+  const [photo, setPhoto] = useState<ImageBitmap | null>(null);
+  const [rotation, setRotation] = useState<Rotation>(0);
+  const [crop, setCrop] = useState<CropBox>(FULL_CROP);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [rows, setRows] = useState<Row[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
   const bulkId = useId();
 
-  // The object URL dies with the photo it points at.
+  // The decoded photo holds tens of MB; free it as soon as it is replaced.
+  useEffect(() => () => photo?.close(), [photo]);
   useEffect(
     () => () => {
-      if (photoUrl) URL.revokeObjectURL(photoUrl);
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
     },
-    [photoUrl],
+    [previewUrl],
   );
 
-  const result = useMemo(() => buildScanResult(lines), [lines]);
+  const result = useMemo(() => buildScanResult(rows), [rows]);
   const hasAnything =
     result.displayName !== null ||
     result.address !== null ||
     result.note !== null ||
     result.contacts.length > 0;
 
+  const clear = rows.flatMap((r, i) => (r.unclear ? [] : [i]));
+  const unclear = rows.flatMap((r, i) => (r.unclear ? [i] : []));
+
   function reset() {
     setStage({ kind: "pick" });
-    setPhotoUrl(null);
-    setLines([]);
+    setPhoto(null);
+    setRotation(0);
+    setCrop(FULL_CROP);
+    setPreviewUrl(null);
+    setRows([]);
     setSelected(new Set());
   }
 
@@ -113,22 +142,53 @@ export function ScanCardSheet({
     if (libraryRef.current) libraryRef.current.value = "";
     if (!file) return;
 
+    setStage({ kind: "loading" });
+    try {
+      // Full size on purpose: the 1600px shrink used for delivery photos
+      // blurs the small print on a slip past reading.
+      setPhoto(await loadPhoto(file));
+      setRotation(0);
+      setCrop(FULL_CROP);
+      setStage({ kind: "crop" });
+    } catch (e) {
+      setStage({
+        kind: "error",
+        message: e instanceof Error ? e.message : vi.scan.failed,
+      });
+    }
+  }
+
+  function turn() {
+    setRotation(rotateClockwise);
+    setCrop(rotateCropClockwise);
+  }
+
+  async function read() {
+    if (!photo) return;
     setStage({ kind: "reading", progress: null });
     try {
-      // Same compression as delivery photos: a 1600px JPEG reads as well as
-      // the 12MP original, several times faster.
-      const { blob } = await compressImage(file);
-      setPhotoUrl(URL.createObjectURL(blob));
-      const text = await readTextFromImage(blob, (progress) =>
-        setStage({ kind: "reading", progress }),
+      const { lines, preview } = await readPhoto(
+        photo,
+        rotation,
+        crop,
+        (progress) => setStage({ kind: "reading", progress }),
       );
-      const found = splitOcrLines(text);
-      if (found.length === 0) {
+      // One stray clear word is what a sideways or blurry photo gives.
+      if (lines.filter((l) => !l.unclear).length < 2) {
         setStage({ kind: "error", message: vi.scan.nothingFound });
         return;
       }
-      setLines(found.map((t) => ({ text: t, field: guessField(t) })));
+      const guesses = guessFields(lines.map((l) => l.text));
+      setRows(
+        lines.map((l, i) => ({
+          text: l.text,
+          unclear: l.unclear,
+          // Unclear lines start unassigned: most are glare and background.
+          field: l.unclear ? "ignore" : guesses[i],
+        })),
+      );
       setSelected(new Set());
+      setPreviewUrl(preview ? URL.createObjectURL(preview) : null);
       setStage({ kind: "review" });
     } catch (e) {
       setStage({
@@ -139,11 +199,11 @@ export function ScanCardSheet({
   }
 
   function setField(index: number, field: LineField) {
-    setLines((prev) => prev.map((l, i) => (i === index ? { ...l, field } : l)));
+    setRows((prev) => prev.map((l, i) => (i === index ? { ...l, field } : l)));
   }
 
   function setText(index: number, text: string) {
-    setLines((prev) => prev.map((l, i) => (i === index ? { ...l, text } : l)));
+    setRows((prev) => prev.map((l, i) => (i === index ? { ...l, text } : l)));
   }
 
   function toggle(index: number) {
@@ -156,7 +216,7 @@ export function ScanCardSheet({
   }
 
   function assignSelected(field: LineField) {
-    setLines((prev) =>
+    setRows((prev) =>
       prev.map((l, i) => (selected.has(i) ? { ...l, field } : l)),
     );
     setSelected(new Set());
@@ -168,11 +228,26 @@ export function ScanCardSheet({
   }
 
   const progressText =
-    stage.kind === "reading"
-      ? stage.progress?.stage === "reading"
-        ? vi.scan.reading(Math.round(stage.progress.progress * 100))
-        : vi.scan.loadingEngine
-      : null;
+    stage.kind === "loading"
+      ? vi.scan.opening
+      : stage.kind === "reading"
+        ? stage.progress?.stage === "reading"
+          ? vi.scan.reading(Math.round(stage.progress.progress * 100))
+          : stage.progress?.stage === "loading"
+            ? vi.scan.loadingEngine
+            : vi.scan.preparing
+        : null;
+
+  const renderRow = (index: number) => (
+    <ScanRow
+      key={index}
+      line={rows[index]}
+      checked={selected.has(index)}
+      onToggle={() => toggle(index)}
+      onText={(t) => setText(index, t)}
+      onField={(f) => setField(index, f)}
+    />
+  );
 
   return (
     <Sheet open={open} onOpenChange={openChange}>
@@ -218,15 +293,6 @@ export function ScanCardSheet({
         </SheetHeader>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3">
-          {photoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={photoUrl}
-              alt={vi.scan.photoAlt}
-              className="bg-muted max-h-48 w-full rounded-xl border object-contain"
-            />
-          )}
-
           {stage.kind === "pick" && (
             <>
               <p className="text-muted-foreground text-sm leading-6">
@@ -257,7 +323,54 @@ export function ScanCardSheet({
             </>
           )}
 
-          {stage.kind === "reading" && (
+          {stage.kind === "crop" && photo && (
+            <>
+              <p className="text-muted-foreground text-sm leading-6">
+                {vi.scan.cropHint}
+              </p>
+              <div className="-mx-4">
+                <PhotoCropper
+                  photo={photo}
+                  rotation={rotation}
+                  crop={crop}
+                  onCrop={setCrop}
+                  maxHeight={
+                    (viewport?.height ?? window.innerHeight) - CROP_CHROME_PX
+                  }
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 gap-2"
+                  onClick={turn}
+                >
+                  <RotateCw className="size-4" aria-hidden />
+                  {vi.scan.rotate}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 gap-2"
+                  onClick={() => setCrop(FULL_CROP)}
+                >
+                  <Maximize className="size-4" aria-hidden />
+                  {vi.scan.wholePhoto}
+                </Button>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-11 w-full"
+                onClick={reset}
+              >
+                {vi.scan.retake}
+              </Button>
+            </>
+          )}
+
+          {(stage.kind === "reading" || stage.kind === "loading") && (
             <p
               className="text-muted-foreground flex items-center gap-2 text-sm"
               aria-live="polite"
@@ -272,6 +385,16 @@ export function ScanCardSheet({
               <p className="bg-destructive/10 text-destructive rounded-lg p-3 text-sm">
                 {stage.message}
               </p>
+              {photo && (
+                <Button
+                  type="button"
+                  className="h-12 w-full gap-2"
+                  onClick={() => setStage({ kind: "crop" })}
+                >
+                  <Crop className="size-4" aria-hidden />
+                  {vi.scan.recrop}
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
@@ -285,6 +408,14 @@ export function ScanCardSheet({
 
           {stage.kind === "review" && (
             <>
+              {previewUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={previewUrl}
+                  alt={vi.scan.photoAlt}
+                  className="bg-muted max-h-40 w-full rounded-xl border object-contain"
+                />
+              )}
               <p className="text-muted-foreground text-xs leading-5">
                 {vi.scan.reviewHint}
               </p>
@@ -319,27 +450,38 @@ export function ScanCardSheet({
                 </div>
               )}
 
-              <ul className="space-y-2">
-                {lines.map((line, index) => (
-                  <ScanRow
-                    key={index}
-                    line={line}
-                    checked={selected.has(index)}
-                    onToggle={() => toggle(index)}
-                    onText={(t) => setText(index, t)}
-                    onField={(f) => setField(index, f)}
-                  />
-                ))}
-              </ul>
+              <ul className="space-y-2">{clear.map(renderRow)}</ul>
 
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-11 w-full"
-                onClick={reset}
-              >
-                {vi.scan.retake}
-              </Button>
+              {unclear.length > 0 && (
+                <details className="group rounded-xl border border-dashed">
+                  <summary className="text-muted-foreground flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">
+                    {vi.scan.unclearLines(unclear.length)}
+                  </summary>
+                  <ul className="space-y-2 px-2 pb-2">
+                    {unclear.map(renderRow)}
+                  </ul>
+                </details>
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 gap-2"
+                  onClick={() => setStage({ kind: "crop" })}
+                >
+                  <Crop className="size-4" aria-hidden />
+                  {vi.scan.recrop}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-11"
+                  onClick={reset}
+                >
+                  {vi.scan.retake}
+                </Button>
+              </div>
             </>
           )}
 
@@ -359,6 +501,24 @@ export function ScanCardSheet({
             onChange={(e) => handleFile(e.target.files?.[0])}
           />
         </div>
+
+        {stage.kind === "crop" && (
+          <SheetFooter
+            className="shrink-0 gap-2 border-t px-4 py-3"
+            style={{
+              paddingBottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))",
+            }}
+          >
+            <Button
+              type="button"
+              className="h-action w-full gap-2 font-semibold"
+              onClick={read}
+            >
+              <ScanText className="size-5" aria-hidden />
+              {vi.scan.read}
+            </Button>
+          </SheetFooter>
+        )}
 
         {stage.kind === "review" && (
           <SheetFooter

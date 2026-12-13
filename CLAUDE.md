@@ -219,18 +219,32 @@ và nút **"Mở trên Google Maps"**.
   ở chế độ gộp. Chữ xanh nhỏ dùng `brand-light` ở giao diện tối — `primary` chỉ đạt
   3.58:1 trên nền thẻ tối.
 - **Chụp ảnh để lấy thông tin** (thêm 13/12/2026, **chỉ ở trang tạo công ty**, chủ dự án
-  chọn): chụp danh thiếp / biển hiệu / phiếu giao → Tesseract.js đọc chữ **ngay trên máy,
-  không AI** (chủ dự án loại AI) → màn hình toàn màn hình liệt kê **từng dòng**: sửa chữ
-  tại chỗ, **chép** từng dòng (dòng có đúng một số thì chép số), chọn **trường** cho từng
-  dòng (Bỏ qua / Tên công ty / Địa chỉ / Số điện thoại / Người liên hệ / Ghi chú), hoặc
-  **tick nhiều dòng rồi gán một lần**. Mỗi dòng được **đoán sẵn** một trường để đỡ bấm,
-  người dùng đổi được hết. "Điền vào form" thì: tên công ty và địa chỉ được đặt, liên hệ
-  **nối thêm**, ghi chú **nối vào cuối**. Địa chỉ từ ảnh **không có toạ độ** (không
-  geocoding, mục 8) — dưới ô địa chỉ hiện nút **"Tìm địa chỉ này trên Google Maps"**
-  (`buildAddressSearchLink`) để lấy link dán lại; nếu ô địa chỉ đã có toạ độ từ link thì
-  địa chỉ từ ảnh vào ghi chú, không đè. Logic thuần ở `src/lib/ocr/card-text.ts` (tách
-  dòng, tìm số VN kể cả nhiều số một dòng, đoán trường không cần dấu, ghép kết quả, bỏ
-  nhãn "Địa chỉ:/ĐT:"), có test kể cả một lần đọc thật danh thiếp mẫu.
+  chọn): ảnh thật là **phiếu giao hàng bỏ trong túi nilon**, chụp trên thảm / yên xe, nhiều
+  khi chụp dọc. Luồng: chụp → **kéo khung ôm sát tờ phiếu + nút Xoay** (`photo-cropper.tsx`,
+  khung xoay theo ảnh) → Tesseract.js đọc chữ **ngay trên máy, không AI** (chủ dự án loại
+  AI) → màn hình toàn màn hình liệt kê **từng dòng**: sửa chữ tại chỗ, **chép** từng dòng
+  (dòng có đúng một số thì chép số), chọn **trường** cho từng dòng (Bỏ qua / Tên công ty /
+  Địa chỉ / Số điện thoại / Người liên hệ / Ghi chú), hoặc **tick nhiều dòng rồi gán một
+  lần**. Dòng đọc không chắc **gập vào mục "Dòng đọc không rõ"**, không đoán trường. Mỗi
+  dòng rõ được **đoán sẵn** một trường, người dùng đổi được hết; có nút "Cắt lại khung".
+  "Điền vào form" thì: tên công ty và địa chỉ được đặt, liên hệ **nối thêm**, ghi chú
+  **nối vào cuối**. Địa chỉ từ ảnh **không có toạ độ** (không geocoding, mục 8) — dưới ô
+  địa chỉ hiện nút **"Tìm địa chỉ này trên Google Maps"** (`buildAddressSearchLink`) để
+  lấy link dán lại; nếu ô địa chỉ đã có toạ độ từ link thì địa chỉ từ ảnh vào ghi chú.
+
+  **Vì sao có nhiều bước xử lý ảnh** (đo trên 2 ảnh mẫu của chủ dự án, ghi trong test):
+  đưa thẳng ảnh vào Tesseract tìm được 0/10 chuỗi cần lấy. Giờ: cắt khung từ **ảnh gốc
+  đủ độ phân giải** (không nén 1600px như ảnh chứng từ), phóng về cạnh dài 2400px →
+  **trắng đen theo vùng** (Bradley, chống bóng/loá túi nilon) → **tự đo độ nghiêng và
+  xoay thẳng** (projection profile) → **xoá đường kẻ bảng** → Tesseract chế độ **sparse
+  text**, **đọc hai lượt** (cỡ đầy đủ và 0.4×, chỗ nào hai lượt trùng thì giữ lượt máy
+  chắc hơn — chữ tiêu đề to "VP CÔNG TY TNHH MAY HOÀNG LONG" chỉ đọc đúng ở cỡ nhỏ) →
+  **tự gom lại dòng** từ toạ độ chữ (nối nhãn với giá trị: "Ship to VP …", chịu được ảnh
+  nghiêng). Đo trên Chrome desktop: khoảng 3–4 giây một ảnh; điện thoại chậm hơn. Đoán trường hiểu **nhãn trên phiếu**: "Deliver to / Ship to / Giao
+  đến" là công ty và **thắng** các dòng giống tên công ty khác (công ty mẹ, người gửi);
+  "Shipping Address / Địa chỉ", "Requester / Người nhận"; ngày giờ không bị nhận là số
+  điện thoại; "Anh/Chị" so **có dấu** ("ánh xanh", "CHỈ MAY" không phải người). Logic
+  thuần: `src/lib/ocr/preprocess.ts`, `crop.ts`, `layout.ts`, `card-text.ts`, đều có test.
 - **Một dòng liên hệ chỉ cần có tên HOẶC có số** — cả hai đều không bắt buộc. Dòng trống
   cả hai thì bị bỏ khi lưu, không tạo bản ghi rác.
 - Số điện thoại có nhập thì phải đúng định dạng VN: 10–11 số bắt đầu bằng `0`, hoặc `+84`.
@@ -671,7 +685,8 @@ src/
     phone-actions.tsx               nút Zalo + Chép số dùng chung (form + trang chuyến)
     contact-rows.tsx                các dòng liên hệ: gọi + Zalo + chép (trang chuyến + bản đồ)
     trip-map.tsx                    bản đồ Leaflet, ghim có số
-    scan-card-sheet.tsx             chụp ảnh → các dòng chữ → gán trường (trang tạo công ty)
+    scan-card-sheet.tsx             chụp ảnh → khung cắt → các dòng chữ → gán trường (trang tạo công ty)
+    photo-cropper.tsx               kéo khung + xoay ảnh trước khi đọc chữ
     settings-form.tsx
     address-input.tsx  account-menu.tsx  bottom-tabs.tsx
     logo.tsx  theme-script.tsx  theme-toggle.tsx  google-*.tsx
@@ -697,7 +712,9 @@ src/
     use-current-location.ts         Geolocation API
     use-visual-viewport.ts          phần màn hình bàn phím không che
     clipboard.ts                    chép chữ, có đường lùi cho trình duyệt trong app
-    ocr/                            recognize.ts (Tesseract.js, browser) + card-text.ts (thuần, có test)
+    ocr/                            recognize.ts (Tesseract.js + canvas, browser); thuần, có test:
+                                    preprocess.ts (trắng đen, chống nghiêng, xoá kẻ bảng), crop.ts,
+                                    layout.ts (gom dòng), card-text.ts (đoán trường, ghép kết quả)
   types/database.ts
 middleware.ts
 supabase/migrations/

@@ -4,6 +4,7 @@ import {
   copyTextFor,
   extractPhones,
   guessField,
+  guessFields,
   splitOcrLines,
 } from "./card-text";
 
@@ -37,6 +38,12 @@ describe("extractPhones", () => {
     ]);
   });
 
+  it("never reads a date or a clock time as a number", () => {
+    expect(extractPhones("08-12-2026 10:24")).toEqual([]);
+    expect(extractPhones("Packing Date: 12.12.2026")).toEqual([]);
+    expect(extractPhones("01/02/26 0901234567")).toEqual(["0901234567"]);
+  });
+
   it("ignores digit runs that are not Vietnamese phone numbers", () => {
     expect(extractPhones("Mã số thuế: 0312345")).toEqual([]);
     expect(extractPhones("Lô 1-8, khu A1/1-3")).toEqual([]);
@@ -60,6 +67,33 @@ describe("guessField", () => {
 
   it("spots people and roles", () => {
     expect(guessField("Chị Lan - Kế toán")).toBe("contactName");
+  });
+
+  it("reads the labels printed on delivery notes", () => {
+    expect(guessField("Deliver to: VP CÔNG TY TNHH MAY HOÀNG LONG")).toBe(
+      "company",
+    );
+    expect(guessField("Ship to VP SAKURA TAN BINH")).toBe("company");
+    expect(guessField("Company Name SAKURA GARMENT")).toBe("company");
+    expect(guessField("Shipping Address Thạnh Mỹ Tây")).toBe("address");
+    expect(guessField("Người nhận: Nguyễn Lan")).toBe("contactName");
+  });
+
+  it("leaves a label alone on its line unassigned", () => {
+    for (const label of ["Address", "Shipping", "Requeste", "Ship to"]) {
+      expect(guessField(label)).toBe("ignore");
+    }
+  });
+
+  it("does not take accented words for a form of address", () => {
+    expect(guessField("màu brown nhưng ánh xanh quá")).toBe("ignore");
+    expect(guessField("CHỈ MAY ASTRA 180T18 5000M")).toBe("ignore");
+    expect(guessField("Ánh vẫn quá xanh")).toBe("ignore");
+  });
+
+  it("needs more than one word to call a line an address", () => {
+    expect(guessField("Vietnam")).toBe("ignore");
+    expect(guessField("215/34 Dương Phan Huy Ích")).toBe("address");
   });
 
   it("leaves anything else for the rider to decide", () => {
@@ -134,6 +168,39 @@ describe("buildScanResult", () => {
     }
   });
 
+  it("drops delivery-note labels from the values", () => {
+    const r = buildScanResult([
+      { text: "Deliver to: VP CÔNG TY TNHH MAY HOÀNG LONG", field: "company" },
+      { text: "Shipping Address: Số 6 Lê Văn Sỹ", field: "address" },
+      { text: "Sample Requester: Mai Hoa", field: "contactName" },
+      { text: "Requester Mobile 0786 123 450", field: "phone" },
+    ]);
+    expect(r.displayName).toBe("VP CÔNG TY TNHH MAY HOÀNG LONG");
+    expect(r.address).toBe("Số 6 Lê Văn Sỹ");
+    expect(r.contacts).toEqual([
+      { contactName: "Mai Hoa", phone: "0786123450" },
+    ]);
+  });
+
+  it("joins an address wrapped after a unit word with a space", () => {
+    const r = buildScanResult([
+      { text: "Số 6 Đường Lê Văn Sỹ, Phường", field: "address" },
+      { text: "Thạnh Mỹ Tây, TP. Hồ Chí Minh.", field: "address" },
+    ]);
+    expect(r.address).toBe(
+      "Số 6 Đường Lê Văn Sỹ, Phường Thạnh Mỹ Tây, TP. Hồ Chí Minh",
+    );
+  });
+
+  it("keeps a name that happens to spell a label word", () => {
+    const r = buildScanResult([
+      { text: "ĐT: Chị Đông 0901234567", field: "phone" },
+    ]);
+    expect(r.contacts).toEqual([
+      { contactName: "Chị Đông", phone: "0901234567" },
+    ]);
+  });
+
   it("returns nulls when nothing was assigned", () => {
     expect(buildScanResult([{ text: "abc", field: "ignore" }])).toEqual({
       displayName: null,
@@ -199,5 +266,134 @@ Giao hàng từ thứ 2 đến thứ 7
         { contactName: "", phone: "02838123456" },
       ],
     });
+  });
+});
+
+describe("real reads of the owner's sample delivery notes", () => {
+  // Clear lines out of the full pipeline (frame → clean-up → sparse-text
+  // read → wordsToLines) on two photos the owner took (13/12/2026): a thread
+  // sampling note in a bag on a carpet, and a packing label photographed
+  // sideways on a motorbike seat. OCR slips kept as they came out.
+  const samplingNote = [
+    "Free of Charge",
+    "ShopThreadCo sampling Delivery Note",
+    "Order No.",
+    "Sample",
+    "Requeste Mai Hoa 0786123450",
+    "08-12-2026 10.24",
+    "Creation Date 8: Time",
+    "Requeste",
+    "ThreadCo Customer Service",
+    "r Mobile",
+    "Cornpany SAKURA GARMENT LTD (VNS0)",
+    "Name",
+    "0| Buyer/Brand",
+    "Account 512840",
+    "l 'Primary Light Source",
+    "Ship to Vĩ SAKURA TẤN BÌNH",
+    "ñ Secondary Light Source",
+    "Tô a nhà Lotus Tower, Số 6 Dường Lê Văn Sỹ, Phường",
+    "Shipping Thạnh Mỹ Tây, Thành Phó Hồ Chỉ Minh, Việt Nam VN V N 00000",
+    "3rd Light Source",
+    "Address",
+    "CODE 8RAND/ SIZE- COMMENTS/REMARKS",
+    "¡56 mẫu đưới ánh đèn văn phòng,",
+    "màu brown nhưng ánh xanh quả",
+    "nhiều, cần chỉ brown ảnh đỏ để tiệp",
+    "12-12-2026",
+    "ECOVERDE/120 với màu vải gốc( Lab đã nhuộm 2",
+    "08:47",
+    "lần code XB10F( quá xanh), lần 2",
+    "code XC20T( ánh vẫn quá xanh)",
+  ];
+
+  it("picks the ship-to place, the requester's number and the address", () => {
+    const fields = guessFields(samplingNote);
+    const assigned = samplingNote
+      .map((text, i) => [text, fields[i]])
+      .filter(([, f]) => f !== "ignore");
+    expect(assigned).toEqual([
+      ["Requeste Mai Hoa 0786123450", "phone"],
+      // The billing company is left out: the parcel goes to the ship-to.
+      ["Ship to Vĩ SAKURA TẤN BÌNH", "company"],
+      ["Tô a nhà Lotus Tower, Số 6 Dường Lê Văn Sỹ, Phường", "address"],
+      [
+        "Shipping Thạnh Mỹ Tây, Thành Phó Hồ Chỉ Minh, Việt Nam VN V N 00000",
+        "address",
+      ],
+    ]);
+    expect(
+      buildScanResult(
+        samplingNote.map((text, i) => ({ text, field: fields[i] })),
+      ),
+    ).toEqual({
+      displayName: "Vĩ SAKURA TẤN BÌNH",
+      address:
+        "Tô a nhà Lotus Tower, Số 6 Dường Lê Văn Sỹ, Phường Thạnh Mỹ Tây, Thành Phó Hồ Chỉ Minh, Việt Nam VN V N 00000",
+      note: null,
+      contacts: [{ contactName: "Mai Hoa", phone: "0786123450" }],
+    });
+  });
+
+  const label = [
+    "carton: 00001",
+    "Packing List: 2001 000111 Packing Date: 12.12.2026 Delivery: 6050001234",
+    "o:VP CÔNG TY",
+    "215/34 Dương Phan Huy Ích, Phường An Nhơn, Thành phố Hồ Chí Minh, Việt",
+    "Material Description",
+    "Quantity",
+    "PO Number",
+    "CHÍ MAY ASTRA 180718 5000M 8754180-NATRL",
+    "PS41230987",
+    "TOTAL QUANTITY",
+    "1.000",
+    "Vietnam",
+  ];
+
+  it("finds the company and the address on a packing label", () => {
+    const fields = guessFields(label);
+    expect(
+      label
+        .map((text, i) => [text, fields[i]])
+        .filter(([, f]) => f !== "ignore"),
+    ).toEqual([
+      ["o:VP CÔNG TY", "company"],
+      [
+        "215/34 Dương Phan Huy Ích, Phường An Nhơn, Thành phố Hồ Chí Minh, Việt",
+        "address",
+      ],
+    ]);
+  });
+
+  it("takes the line after a lone 'Ship to' as the place", () => {
+    expect(
+      guessFields([
+        "Cormpany SAKURA GARMENT LTD (VN50)",
+        "Ship to",
+        "SAKURA TẤN BÌNH",
+        "Secondary Light Source",
+      ]),
+    ).toEqual(["ignore", "ignore", "company", "ignore"]);
+  });
+
+  it("cuts a label OCR mangled, as long as it ends in a colon", () => {
+    const r = buildScanResult([
+      { text: "l- ver te: VP CÔNG TY TNHH MAY HOÀNG LONG", field: "company" },
+      { text: "o:VP CÔNG TY", field: "ignore" },
+    ]);
+    expect(r.displayName).toBe("VP CÔNG TY TNHH MAY HOÀNG LONG");
+    // A colon inside the value itself is left alone.
+    expect(
+      buildScanResult([
+        { text: "CÔNG TY ABC: CHI NHÁNH SỐ 2 BÌNH DƯƠNG", field: "company" },
+      ]).displayName,
+    ).toBe("CÔNG TY ABC: CHI NHÁNH SỐ 2 BÌNH DƯƠNG");
+  });
+
+  it("keeps every company line when nothing says where it ships", () => {
+    expect(guessFields(["CÔNG TY TNHH", "SAO MAI LTD"])).toEqual([
+      "company",
+      "company",
+    ]);
   });
 });

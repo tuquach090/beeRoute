@@ -74,10 +74,19 @@ function splitRunTogether(digits: string): string[] {
   return [];
 }
 
+/**
+ * Dates and clock times, blanked out before looking for numbers: on a
+ * delivery note "08-12-2026 10:24" otherwise reads as 0812202610.
+ */
+const DATE_OR_TIME =
+  /\b\d{1,2}[/.\-]\d{1,2}[/.\-](?:\d{4}|\d{2})\b|\b\d{1,2}:\d{2}(?::\d{2})?\b/g;
+
 /** Valid Vietnamese numbers in a line, normalised, without duplicates. */
 export function extractPhones(line: string): string[] {
   const found: string[] = [];
-  for (const piece of line.split(NUMBER_DELIMITERS)) {
+  for (const piece of line
+    .replace(DATE_OR_TIME, " ")
+    .split(NUMBER_DELIMITERS)) {
     for (const candidate of piece.match(PHONE_CANDIDATE) ?? []) {
       for (const phone of splitRunTogether(normalisePhone(candidate))) {
         if (!found.includes(phone)) found.push(phone);
@@ -88,11 +97,15 @@ export function extractPhones(line: string): string[] {
 }
 
 /**
- * Words printed before a number ("ĐT:", "Hotline", "Số điện thoại"), dropped
- * so the name left beside it is clean. Compared without accents, so "ĐT" and
- * "Điện thoại" match as well as "DT".
+ * Labels printed beside a number ("ĐT:", "Hotline", "Số điện thoại"),
+ * peeled off so the name left beside it is clean. Whole phrases, compared
+ * without accents, so "ĐT" and "Điện thoại" match as well as "DT" — but a
+ * lone "Đông" or "Nhàn" is a name, not half of "di động".
  */
-const PHONE_LABEL_WORDS = new Set([
+const PHONE_LABELS = [
+  "so dien thoai",
+  "dien thoai",
+  "di dong",
   "tel",
   "phone",
   "mobile",
@@ -103,33 +116,131 @@ const PHONE_LABEL_WORDS = new Set([
   "dt",
   "dtdd",
   "sdt",
-  "so",
-  "dien",
-  "thoai",
-  "di",
-  "dong",
-]);
+].map((label) => label.split(" "));
+
+/**
+ * Text folded for matching, one character for one character: no accents,
+ * "đ" → "d", lower case. Same length as the NFC input, so a match found in
+ * the folded text can be cut out of the original.
+ */
+function fold(text: string): string {
+  return Array.from(text, (ch) => {
+    const f = normaliseForSearch(ch);
+    return f.length === ch.length ? f : ch;
+  }).join("");
+}
+
+/** Matched at the start of a line, on folded text; the value follows. */
+const LEAD = String.raw`^[^a-z0-9]*`;
+const SEP = String.raw`\s*[:.\-–]?\s*`;
+
+/**
+ * "Deliver to:", "Ship to Name", "Giao đến" — on a delivery note this names
+ * the place the rider is going, which is the company to create. It wins
+ * over any other company-looking line (the billing company, the sender).
+ */
+const SHIP_TO_LABEL = new RegExp(
+  `${LEAD}(?:d?eliver(?:y)?\\s*to|ship(?:ped)?\\s*to(?:\\s*name)?|consignee(?:\\s*name)?|giao\\s*(?:den|toi|cho)|noi\\s*nhan|don\\s*vi\\s*nhan)\\b${SEP}`,
+);
+/** "Company Name", and the misreads OCR makes of it. */
+const COMPANY_LABEL = new RegExp(
+  `${LEAD}(?:co[a-z]{0,2}pa[a-z]?y(?:\\s*name)?|ten\\s*cong\\s*ty|customer\\s*name)\\b${SEP}`,
+);
+/** "Địa chỉ:", "Shipping Address", "ĐC:" — short forms need a separator. */
+const ADDRESS_LABEL = new RegExp(
+  `${LEAD}(?:(?:(?:shipping|delivery|ship\\s*to)\\s*)?address|shipping|addr|dia\\s*chi(?:\\s*giao\\s*hang)?)\\b${SEP}|${LEAD}(?:d\\/c|dc)\\s*[:.\\-–]\\s*`,
+);
+/** "Sample Requester", "Attn:", "Người nhận" — a person, not a place. */
+const CONTACT_LABEL = new RegExp(
+  `${LEAD}(?:(?:sample\\s*)?requeste?r?(?:\\s*mobile)?|attn|attention|contact(?:\\s*person)?|nguoi\\s*(?:nhan|lien\\s*he)|lien\\s*he|receiver|recipient)\\b${SEP}`,
+);
+
+/** The line with a leading label removed, or null when none matched. */
+function afterLabel(line: string, label: RegExp): string | null {
+  const text = line.normalize("NFC");
+  const m = label.exec(fold(text));
+  return m ? text.slice(m[0].length).trim() : null;
+}
+
+const meaningful = (s: string) => (s.match(/[\p{L}\p{N}]/gu) ?? []).length;
 
 const COMPANY_HINT =
   /\b(?:cong ty|cty|tnhh|co\.?,?\s*ltd|ltd|limited|corp|corporation|jsc|co phan|inc|group|vina)\b/;
 const ADDRESS_HINT =
-  /\b(?:dia chi|d\/c|dc|phuong|p\.|quan|q\.|huyen|tinh|tp\.?|thanh pho|kcn|khu cong nghiep|duong|so nha|lo|ward|district|province|street|road|viet nam|vietnam)\b/;
-const NAME_HINT =
-  /\b(?:anh|chi|mr|mrs|ms|giam doc|director|manager|ke toan|thu kho|bao ve|phong|truong phong|nhan vien|sales)\b/;
+  /\b(?:dia chi|d\/c|dc|phuong|p\.|quan|q\.|huyen|tinh|tp\.?|thanh pho|ho chi minh|hcm|kcn|khu cong nghiep|duong|so nha|lo|tang|lau|toa nha|khu pho|kp|ap|xa|thi tran|hem|ngo|ward|district|province|street|road|viet nam|vietnam)\b/;
+/** "215/34 Dương…", "12A-14 Lê Lợi": a house number before a word. */
+const HOUSE_NUMBER = /^\s*\d+[a-z]?(?:[/\-]\d+[a-z]?)+\s+\p{L}/u;
+/** Roles, anywhere in the line ("Chị Lan - Kế toán"). */
+const ROLE_HINT =
+  /\b(?:giam doc|director|manager|ke toan|thu kho|bao ve|truong phong|nhan vien|sales)\b/;
+/**
+ * A form of address opening the line, matched WITH accents: folded, "ánh
+ * xanh" in a remark reads as "anh" and "CHỈ MAY" (sewing thread) as "chị".
+ */
+const HONORIFIC = /^(?:anh|chị|cô|chú|bà|ông|mr|mrs|ms|phòng)\s/iu;
 
 /**
  * A first guess at what a line is, so most rows arrive already set. Only a
  * suggestion: the rider sees every line and changes whatever is wrong.
  * Checked in this order because a company line can mention "Việt Nam" and a
- * name line can carry a number.
+ * name line can carry a number. A printed label ("Ship to", "Shipping
+ * Address", "Requester") decides before any word inside the value does; a
+ * label standing alone on its line is left out.
  */
 export function guessField(line: string): LineField {
   if (extractPhones(line).length > 0) return "phone";
+
+  const labelled: [RegExp, LineField][] = [
+    [SHIP_TO_LABEL, "company"],
+    [COMPANY_LABEL, "company"],
+    [ADDRESS_LABEL, "address"],
+    [CONTACT_LABEL, "contactName"],
+  ];
+  for (const [label, field] of labelled) {
+    const value = afterLabel(line, label);
+    if (value !== null) return meaningful(value) >= 2 ? field : "ignore";
+  }
+
   const plain = normaliseForSearch(line);
   if (COMPANY_HINT.test(plain)) return "company";
-  if (ADDRESS_HINT.test(plain)) return "address";
-  if (NAME_HINT.test(plain)) return "contactName";
+  // One word ("Vietnam" from "Country of Export") is not an address.
+  const words = plain.split(/\s+/).filter((w) => /[a-z0-9]/.test(w)).length;
+  if (words >= 2 && (ADDRESS_HINT.test(plain) || HOUSE_NUMBER.test(plain)))
+    return "address";
+  if (HONORIFIC.test(line.normalize("NFC").trim()) || ROLE_HINT.test(plain))
+    return "contactName";
   return "ignore";
+}
+
+/**
+ * Guesses for every line of one photo. Like `guessField`, plus one rule that
+ * needs the whole page: when a line says where the parcel goes ("Deliver
+ * to …"), that is the company, and other company-looking lines (the
+ * customer's head office, the sender) are left unassigned.
+ */
+export function guessFields(lines: string[]): LineField[] {
+  const fields = lines.map(guessField);
+  const shipTo = new Set<number>();
+
+  // "Ship to" alone on its line (the value sat too far right to join it):
+  // the next line that says something is the place.
+  for (let i = 0; i < lines.length - 1; i++) {
+    const value = afterLabel(lines[i], SHIP_TO_LABEL);
+    if (value === null || meaningful(value) >= 2) continue;
+    const next = i + 1;
+    if (fields[next] === "ignore" && meaningful(lines[next]) >= 4) {
+      fields[next] = "company";
+      shipTo.add(next);
+    }
+  }
+  lines.forEach((l, i) => {
+    if (fields[i] === "company" && afterLabel(l, SHIP_TO_LABEL) !== null)
+      shipTo.add(i);
+  });
+  if (shipTo.size === 0) return fields;
+  return fields.map((f, i) =>
+    f === "company" && !shipTo.has(i) ? "ignore" : f,
+  );
 }
 
 export type ScannedLine = { text: string; field: LineField };
@@ -141,22 +252,96 @@ export type ScanResult = {
   contacts: { contactName: string; phone: string }[];
 };
 
-/** "Địa chỉ:", "ĐC:", "Đ/c -", "Address:" printed before an address. */
-const ADDRESS_LABEL =
-  /^\s*(?:địa\s*chỉ|dia\s*chi|đ\/c|đc|dc|address|addr)\s*[:.\-–]\s*/iu;
+/**
+ * A short run ending in a colon at the start of a line: a label, even one OCR
+ * mangled past recognising ("l- ver te: VP CÔNG TY…" for "Deliver to:").
+ */
+const UNKNOWN_LABEL = /^[^:]{1,14}:\s*/u;
 
-/** What is left of a phone line once its numbers and labels are gone. */
+/** The value of a line once any of these leading labels is cut off. */
+function withoutLabel(
+  line: string,
+  labels: RegExp[],
+  { unknown = false } = {},
+): string {
+  for (const label of labels) {
+    const value = afterLabel(line, label);
+    if (value !== null) return value;
+  }
+  if (unknown) {
+    const m = UNKNOWN_LABEL.exec(line.trim());
+    if (m) {
+      const rest = line.trim().slice(m[0].length);
+      const head = normaliseForSearch(m[0]);
+      // Only when the colon is not inside the value itself: "CÔNG TY ABC:
+      // CHI NHÁNH 2" and "Lô B: KCN…" keep their heads.
+      if (
+        meaningful(rest) >= 2 &&
+        meaningful(m[0]) <= 10 &&
+        !COMPANY_HINT.test(head) &&
+        !ADDRESS_HINT.test(head)
+      )
+        return rest.trim();
+    }
+  }
+  return line.trim();
+}
+
+/**
+ * What is left of a phone line once its numbers and labels are gone. Label
+ * words are only peeled off the ends ("ĐT: … ", "… - Mobile"), so a name
+ * that happens to spell one ("Đông", "Nhàn") survives in the middle.
+ */
 function nameBesidePhones(line: string): string {
-  return line
-    .replace(PHONE_CANDIDATE, " ")
+  const words = withoutLabel(
+    line.replace(DATE_OR_TIME, " ").replace(PHONE_CANDIDATE, " "),
+    [CONTACT_LABEL],
+  )
     .replace(/[|:;,\-–—/()]+/g, " ")
     .split(/\s+/)
-    .filter((word) => {
-      const plain = normaliseForSearch(word).replace(/[^a-z]/g, "");
-      return plain !== "" && !PHONE_LABEL_WORDS.has(plain);
-    })
-    .join(" ")
-    .trim();
+    .filter((word) => /[\p{L}\p{N}]/u.test(word));
+  const plain = (word: string) =>
+    normaliseForSearch(word).replace(/[^a-z]/g, "");
+  const isLabelAt = (label: string[], from: number) =>
+    from >= 0 &&
+    from + label.length <= words.length &&
+    label.every((part, k) => plain(words[from + k]) === part);
+
+  for (;;) {
+    const head = PHONE_LABELS.find((l) => isLabelAt(l, 0));
+    if (!head) break;
+    words.splice(0, head.length);
+  }
+  for (;;) {
+    const tail = PHONE_LABELS.find((l) =>
+      isLabelAt(l, words.length - l.length),
+    );
+    if (!tail) break;
+    words.splice(words.length - tail.length);
+  }
+  return words.join(" ").trim();
+}
+
+/** Trailing commas and dots off an address piece, so joins stay clean. */
+const trimTrailingPunctuation = (s: string) => s.replace(/[\s,.;]+$/u, "");
+
+/**
+ * A piece ending in a unit word ("…, Phường" + "Thạnh Mỹ Tây, …") is one
+ * address wrapped onto the next line: joined with a space, not a comma.
+ */
+const ENDS_WITH_UNIT =
+  /\b(?:phuong|quan|duong|huyen|tinh|thanh pho|tp|so|xa|thi xa|thi tran|ap|khu pho|lo|kcn|tang|toa nha)$/;
+
+function joinAddress(pieces: string[]): string {
+  let out = "";
+  for (const piece of pieces) {
+    if (!out) out = piece;
+    else
+      out += ENDS_WITH_UNIT.test(normaliseForSearch(out))
+        ? ` ${piece}`
+        : `, ${piece}`;
+  }
+  return out;
 }
 
 /**
@@ -175,11 +360,21 @@ export function buildScanResult(lines: ScannedLine[]): ScanResult {
   const pick = (field: LineField) =>
     lines.filter((l) => l.field === field).map((l) => l.text.trim());
 
-  const company = pick("company").join(" ").trim();
-  const address = pick("address")
-    .map((l) => l.replace(ADDRESS_LABEL, "").trim())
-    .filter(Boolean)
-    .join(", ");
+  const company = pick("company")
+    .map((l) =>
+      withoutLabel(l, [SHIP_TO_LABEL, COMPANY_LABEL], { unknown: true }),
+    )
+    .join(" ")
+    .trim();
+  const address = joinAddress(
+    pick("address")
+      .map((l) =>
+        trimTrailingPunctuation(
+          withoutLabel(l, [ADDRESS_LABEL], { unknown: true }),
+        ),
+      )
+      .filter(Boolean),
+  );
   const note = pick("note").join("\n").trim();
 
   const contacts: { contactName: string; phone: string }[] = [];
@@ -187,7 +382,8 @@ export function buildScanResult(lines: ScannedLine[]): ScanResult {
 
   for (const line of lines) {
     if (line.field === "contactName") {
-      pendingNames.push(line.text.trim());
+      const name = withoutLabel(line.text, [CONTACT_LABEL]);
+      if (name) pendingNames.push(name);
     } else if (line.field === "phone") {
       const phones = extractPhones(line.text);
       const beside = nameBesidePhones(line.text);
