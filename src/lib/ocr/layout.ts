@@ -26,6 +26,8 @@ export type OcrLine = {
   confidence: number;
   /** Probably not real text: shown folded away, not pre-assigned. */
   unclear: boolean;
+  /** Where the line sits on the image that was read, in its pixels. */
+  box: { x0: number; y0: number; x1: number; y1: number };
 };
 
 /** Words below this are dropped outright: glare, carpet, the bag's seam. */
@@ -169,6 +171,12 @@ function toLine(words: OcrWord[]): OcrLine {
   return {
     text,
     confidence,
+    box: {
+      x0: Math.min(...words.map((w) => w.x0)),
+      y0: Math.min(...words.map((w) => w.y0)),
+      x1: Math.max(...words.map((w) => w.x1)),
+      y1: Math.max(...words.map((w) => w.y1)),
+    },
     unclear:
       (confidence < CLEAR_LINE_CONFIDENCE && !anchored) ||
       meaningful < 3 ||

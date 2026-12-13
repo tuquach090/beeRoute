@@ -207,6 +207,15 @@ export const vi = {
     reading: (percent: number) => `Đang đọc chữ… ${percent}%`,
     nothingFound:
       "Không đọc được chữ nào. Kéo khung sát phần chữ hơn, xoay cho chữ nằm ngang, hoặc chụp lại gần hơn và đủ sáng.",
+    viewLabel: "Cách xem các dòng đọc được",
+    viewList: "Danh sách",
+    viewPhoto: "Trên ảnh",
+    photoHint:
+      "Chạm vào khung để chép dòng đó, rồi sửa hoặc gán trường ở dưới.",
+    zoomIn: "Phóng to",
+    zoomOut: "Thu nhỏ",
+    copiedFromPhoto: "Đã chép dòng này",
+    snippetAlt: "Chỗ trên ảnh mà dòng này được đọc ra",
     unclearLines: (n: number) => `Dòng đọc không rõ (${n}) — bấm để xem`,
     failed: "Không đọc được ảnh. Thử lại.",
     tryAgain: "Chụp lại",

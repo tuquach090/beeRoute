@@ -227,6 +227,11 @@ và nút **"Mở trên Google Maps"**.
   Địa chỉ / Số điện thoại / Người liên hệ / Ghi chú), hoặc **tick nhiều dòng rồi gán một
   lần**. Dòng đọc không chắc **gập vào mục "Dòng đọc không rõ"**, không đoán trường. Mỗi
   dòng rõ được **đoán sẵn** một trường, người dùng đổi được hết; có nút "Cắt lại khung".
+  **Mỗi dòng kèm mẩu ảnh cắt đúng chỗ chữ được đọc** (canvas nhỏ riêng từng dòng, không
+  dùng CSS background của cả ảnh — iOS sẽ giữ một bản to cho mỗi dòng). Chế độ **"Trên
+  ảnh"**: ảnh đã đọc (đã xoay thẳng) với **khung quanh từng dòng**; chạm khung là **chép
+  luôn** dòng đó và mở nó ở dưới để sửa / gán trường; có nút Phóng to (`scan-photo-view.tsx`,
+  vị trí khung ở `src/lib/ocr/boxes.ts`).
   "Điền vào form" thì: tên công ty và địa chỉ được đặt, liên hệ **nối thêm**, ghi chú
   **nối vào cuối**. Địa chỉ từ ảnh **không có toạ độ** (không geocoding, mục 8) — dưới ô
   địa chỉ hiện nút **"Tìm địa chỉ này trên Google Maps"** (`buildAddressSearchLink`) để
@@ -687,6 +692,7 @@ src/
     trip-map.tsx                    bản đồ Leaflet, ghim có số
     scan-card-sheet.tsx             chụp ảnh → khung cắt → các dòng chữ → gán trường (trang tạo công ty)
     photo-cropper.tsx               kéo khung + xoay ảnh trước khi đọc chữ
+    scan-photo-view.tsx             mẩu ảnh từng dòng + xem khung các dòng trên ảnh
     settings-form.tsx
     address-input.tsx  account-menu.tsx  bottom-tabs.tsx
     logo.tsx  theme-script.tsx  theme-toggle.tsx  google-*.tsx
@@ -713,7 +719,7 @@ src/
     use-visual-viewport.ts          phần màn hình bàn phím không che
     clipboard.ts                    chép chữ, có đường lùi cho trình duyệt trong app
     ocr/                            recognize.ts (Tesseract.js + canvas, browser); thuần, có test:
-                                    preprocess.ts (trắng đen, chống nghiêng, xoá kẻ bảng), crop.ts,
+                                    preprocess.ts (trắng đen, chống nghiêng, xoá kẻ bảng), crop.ts, boxes.ts,
                                     layout.ts (gom dòng), card-text.ts (đoán trường, ghép kết quả)
   types/database.ts
 middleware.ts

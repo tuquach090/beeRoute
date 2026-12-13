@@ -119,6 +119,17 @@ describe("wordsToLines", () => {
     ]);
   });
 
+  it("gives each line the box around its words, for showing it on the photo", () => {
+    expect(wordsToLines([w("Chị", 100, 60), w("Lan", 150, 62)])[0].box).toEqual(
+      {
+        x0: 100,
+        y0: 60,
+        x1: 186,
+        y1: 82,
+      },
+    );
+  });
+
   it("returns nothing for nothing", () => {
     expect(wordsToLines([])).toEqual([]);
   });

@@ -7,11 +7,15 @@ import {
   Check,
   Copy,
   Crop,
+  Image as ImageIcon,
   ImagePlus,
+  List,
   Loader2,
   Maximize,
   RotateCw,
   ScanText,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import {
   Sheet,
@@ -27,6 +31,12 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { PhotoCropper } from "@/components/photo-cropper";
+import {
+  LineSnippet,
+  PhotoBoxes,
+  type ReadImage,
+} from "@/components/scan-photo-view";
+import type { Box } from "@/lib/ocr/boxes";
 import { copyText } from "@/lib/clipboard";
 import {
   LINE_FIELDS,
@@ -58,7 +68,7 @@ type Stage =
   | { kind: "error"; message: string };
 
 /** A line read off the photo, as the rider is editing it. */
-type Row = ScannedLine & { unclear: boolean };
+type Row = ScannedLine & { unclear: boolean; box: Box };
 
 /** Header, hint, buttons and footer around the photo while framing. */
 const CROP_CHROME_PX = 250;
@@ -92,8 +102,14 @@ export function ScanCardSheet({
   const [photo, setPhoto] = useState<ImageBitmap | null>(null);
   const [rotation, setRotation] = useState<Rotation>(0);
   const [crop, setCrop] = useState<CropBox>(FULL_CROP);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [readImage, setReadImage] = useState<ReadImage | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
+  // "Trên ảnh": the photo with a frame per line; tapping one copies it and
+  // opens it for editing below.
+  const [view, setView] = useState<"list" | "photo">("list");
+  const [active, setActive] = useState<number | null>(null);
+  const [zoomed, setZoomed] = useState(false);
+  const [copiedActive, setCopiedActive] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
@@ -103,9 +119,9 @@ export function ScanCardSheet({
   useEffect(() => () => photo?.close(), [photo]);
   useEffect(
     () => () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      if (readImage) URL.revokeObjectURL(readImage.url);
     },
-    [previewUrl],
+    [readImage],
   );
 
   const result = useMemo(() => buildScanResult(rows), [rows]);
@@ -123,8 +139,11 @@ export function ScanCardSheet({
     setPhoto(null);
     setRotation(0);
     setCrop(FULL_CROP);
-    setPreviewUrl(null);
+    setReadImage(null);
     setRows([]);
+    setView("list");
+    setActive(null);
+    setZoomed(false);
     setSelected(new Set());
   }
 
@@ -167,7 +186,7 @@ export function ScanCardSheet({
     if (!photo) return;
     setStage({ kind: "reading", progress: null });
     try {
-      const { lines, preview } = await readPhoto(
+      const { lines, image } = await readPhoto(
         photo,
         rotation,
         crop,
@@ -185,10 +204,12 @@ export function ScanCardSheet({
           unclear: l.unclear,
           // Unclear lines start unassigned: most are glare and background.
           field: l.unclear ? "ignore" : guesses[i],
+          box: l.box,
         })),
       );
       setSelected(new Set());
-      setPreviewUrl(preview ? URL.createObjectURL(preview) : null);
+      setActive(null);
+      setReadImage(image ? await decodeReadImage(image) : null);
       setStage({ kind: "review" });
     } catch (e) {
       setStage({
@@ -222,6 +243,13 @@ export function ScanCardSheet({
     setSelected(new Set());
   }
 
+  async function pick(index: number) {
+    setActive(index);
+    setCopiedActive(false);
+    await copyText(copyTextFor(rows[index].text));
+    setCopiedActive(true);
+  }
+
   function apply() {
     onApply(result);
     openChange(false);
@@ -246,6 +274,9 @@ export function ScanCardSheet({
       onToggle={() => toggle(index)}
       onText={(t) => setText(index, t)}
       onField={(f) => setField(index, f)}
+      snippet={
+        readImage && <LineSnippet image={readImage} box={rows[index].box} />
+      }
     />
   );
 
@@ -408,14 +439,67 @@ export function ScanCardSheet({
 
           {stage.kind === "review" && (
             <>
-              {previewUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={previewUrl}
-                  alt={vi.scan.photoAlt}
-                  className="bg-muted max-h-40 w-full rounded-xl border object-contain"
-                />
+              {readImage && (
+                <div
+                  role="group"
+                  aria-label={vi.scan.viewLabel}
+                  className="bg-muted grid grid-cols-2 gap-1 rounded-xl p-1"
+                >
+                  {(
+                    [
+                      ["list", List, vi.scan.viewList],
+                      ["photo", ImageIcon, vi.scan.viewPhoto],
+                    ] as const
+                  ).map(([key, Icon, label]) => (
+                    <Button
+                      key={key}
+                      type="button"
+                      variant={view === key ? "default" : "ghost"}
+                      aria-pressed={view === key}
+                      className="h-10 gap-2"
+                      onClick={() => setView(key)}
+                    >
+                      <Icon className="size-4" aria-hidden />
+                      {label}
+                    </Button>
+                  ))}
+                </div>
               )}
+            </>
+          )}
+
+          {stage.kind === "review" && view === "photo" && readImage && (
+            <>
+              <div className="flex items-center gap-2">
+                <p className="text-muted-foreground min-w-0 flex-1 text-xs leading-5">
+                  {vi.scan.photoHint}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-10 shrink-0 gap-1.5"
+                  onClick={() => setZoomed((z) => !z)}
+                >
+                  {zoomed ? (
+                    <ZoomOut className="size-4" aria-hidden />
+                  ) : (
+                    <ZoomIn className="size-4" aria-hidden />
+                  )}
+                  {zoomed ? vi.scan.zoomOut : vi.scan.zoomIn}
+                </Button>
+              </div>
+              <PhotoBoxes
+                image={readImage}
+                lines={rows}
+                active={active}
+                zoomed={zoomed}
+                onPick={pick}
+              />
+            </>
+          )}
+
+          {stage.kind === "review" && (view === "list" || !readImage) && (
+            <>
               <p className="text-muted-foreground text-xs leading-5">
                 {vi.scan.reviewHint}
               </p>
@@ -527,6 +611,20 @@ export function ScanCardSheet({
               paddingBottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))",
             }}
           >
+            {view === "photo" && active !== null && rows[active] && (
+              <div className="space-y-1" aria-live="polite">
+                <p className="text-muted-foreground text-xs font-medium">
+                  {copiedActive ? vi.scan.copiedFromPhoto : vi.scan.lineText}
+                </p>
+                <ScanRow
+                  as="div"
+                  line={rows[active]}
+                  checked={false}
+                  onText={(t) => setText(active, t)}
+                  onField={(f) => setField(active, f)}
+                />
+              </div>
+            )}
             <p className="text-muted-foreground text-xs leading-5">
               {hasAnything ? vi.scan.summary(result) : vi.scan.nothingAssigned}
             </p>
@@ -552,12 +650,18 @@ function ScanRow({
   onToggle,
   onText,
   onField,
+  snippet,
+  as: Tag = "li",
 }: {
   line: ScannedLine;
   checked: boolean;
-  onToggle: () => void;
+  /** Without it, no tick box: the row stands alone (under the photo). */
+  onToggle?: () => void;
   onText: (text: string) => void;
   onField: (field: LineField) => void;
+  /** The piece of the photo the line came from, shown above it. */
+  snippet?: React.ReactNode;
+  as?: "li" | "div";
 }) {
   const [copied, setCopied] = useState(false);
   const fieldId = useId();
@@ -569,20 +673,23 @@ function ScanRow({
   }
 
   return (
-    <li
+    <Tag
       className={cn(
         "space-y-2 rounded-xl border p-2.5",
         checked ? "border-primary bg-tint" : "bg-card",
-        line.field === "ignore" && !checked && "opacity-70",
+        line.field === "ignore" && !checked && onToggle && "opacity-70",
       )}
     >
+      {snippet && <div className={cn(onToggle && "pl-7")}>{snippet}</div>}
       <div className="flex items-center gap-2">
-        <Checkbox
-          checked={checked}
-          onCheckedChange={onToggle}
-          aria-label={vi.scan.selectLine}
-          className="size-5"
-        />
+        {onToggle && (
+          <Checkbox
+            checked={checked}
+            onCheckedChange={onToggle}
+            aria-label={vi.scan.selectLine}
+            className="size-5"
+          />
+        )}
         <Input
           value={line.text}
           onChange={(e) => onText(e.target.value)}
@@ -591,7 +698,7 @@ function ScanRow({
           autoComplete="off"
         />
       </div>
-      <div className="flex items-center gap-2 pl-7">
+      <div className={cn("flex items-center gap-2", onToggle && "pl-7")}>
         <label htmlFor={fieldId} className="sr-only">
           {vi.scan.fieldFor}
         </label>
@@ -625,6 +732,24 @@ function ScanRow({
           )}
         </Button>
       </div>
-    </li>
+    </Tag>
   );
+}
+
+/** Decodes the read image once, for the strips and the photo view. */
+async function decodeReadImage(image: {
+  blob: Blob;
+  width: number;
+  height: number;
+}): Promise<ReadImage | null> {
+  const url = URL.createObjectURL(image.blob);
+  const element = new Image();
+  element.src = url;
+  try {
+    await element.decode();
+  } catch {
+    URL.revokeObjectURL(url);
+    return null;
+  }
+  return { url, element, width: image.width, height: image.height };
 }

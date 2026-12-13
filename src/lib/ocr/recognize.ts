@@ -91,6 +91,15 @@ export async function loadPhoto(file: Blob): Promise<ImageBitmap> {
   }
 }
 
+export type ReadResult = {
+  lines: OcrLine[];
+  /**
+   * The framed, straightened photo exactly as it was read, so each line's
+   * box lands on its print when drawn over it.
+   */
+  image: { blob: Blob; width: number; height: number } | null;
+};
+
 /** Straightening below this is noise, not tilt. */
 const MIN_SKEW_DEG = 0.5;
 
@@ -108,7 +117,7 @@ export async function readPhoto(
   rotation: Rotation,
   crop: CropBox,
   onProgress?: (p: OcrProgress) => void,
-): Promise<{ lines: OcrLine[]; preview: Blob | null }> {
+): Promise<ReadResult> {
   onProgress?.({ stage: "preparing", progress: 0 });
   // Let the progress line paint before the pixel work holds the thread.
   await new Promise((r) => setTimeout(r, 30));
@@ -144,15 +153,16 @@ export async function readPhoto(
   };
 
   let image = draw(0);
-  const preview = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", 0.7),
-  );
   let bin = binarize(image.data, width, height);
   const skew = estimateSkew(bin, width, height);
   if (Math.abs(skew) >= MIN_SKEW_DEG) {
     image = draw(skew);
     bin = binarize(image.data, width, height);
   }
+  // Taken after straightening: the boxes Tesseract returns are on this.
+  const preview = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/jpeg", 0.75),
+  );
 
   // The smaller copy for the second read, taken while the canvas still
   // holds the straightened colour photo.
@@ -176,7 +186,10 @@ export async function readPhoto(
     const full = await readWords(worker, canvas, 1);
     span = [0.7, 1];
     const reduced = await readWords(worker, small, width / small.width);
-    return { lines: wordsToLines(mergeReads(full, reduced)), preview };
+    return {
+      lines: wordsToLines(mergeReads(full, reduced)),
+      image: preview ? { blob: preview, width, height } : null,
+    };
   } finally {
     listener = null;
     span = [0, 1];
