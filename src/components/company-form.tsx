@@ -4,7 +4,7 @@ import { useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
-import { ChevronLeft, FolderPlus, Loader2, Trash2 } from "lucide-react";
+import { ChevronLeft, FolderPlus, Loader2, MapPin, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,9 @@ import {
 } from "@/components/ui/dialog";
 import { AddressInput } from "@/components/address-input";
 import { ContactListField } from "@/components/contact-list-field";
+import { ScanCardSheet } from "@/components/scan-card-sheet";
+import type { ScanResult } from "@/lib/ocr/card-text";
+import { buildAddressSearchLink } from "@/lib/google-maps/build-links";
 import { GroupNameDialog } from "@/components/group-name-dialog";
 import {
   GatePhotoField,
@@ -128,6 +131,7 @@ export function CompanyForm({ company, returnTo, groups }: Props) {
     setValue,
     setError,
     clearErrors,
+    getValues,
     formState: { errors, isSubmitting },
   } = form;
 
@@ -145,6 +149,39 @@ export function CompanyForm({ company, returnTo, groups }: Props) {
   const contacts = useWatch({ control, name: "contacts" });
 
   const hasLocation = Number.isFinite(lat) && Number.isFinite(lng);
+
+  /**
+   * Fills the form from the lines the rider assigned on the scan screen.
+   * Contacts are appended, the note is added to, the name and address are
+   * set. An address read off a photo has no coordinates, so it only goes
+   * into the address box while that box has none either; once a Maps link
+   * has set the location, its label is the reliable one and the photo's
+   * address is kept in the note instead.
+   */
+  function applyScan(r: ScanResult) {
+    if (r.displayName) {
+      setValue("displayName", r.displayName, { shouldDirty: true });
+    }
+    let note = r.note;
+    if (r.address) {
+      if (hasLocation) {
+        note = [note, `${vi.scan.fields.address}: ${r.address}`]
+          .filter(Boolean)
+          .join("\n");
+      } else {
+        setValue("address", r.address, { shouldDirty: true });
+      }
+    }
+    if (note) {
+      const current = getValues("note")?.trim();
+      setValue("note", current ? `${current}\n${note}` : note, {
+        shouldDirty: true,
+      });
+    }
+    for (const c of r.contacts) {
+      append({ contactName: c.contactName, phone: c.phone });
+    }
+  }
 
   async function onSubmit(values: CompanyValues) {
     setServerError(null);
@@ -250,6 +287,10 @@ export function CompanyForm({ company, returnTo, groups }: Props) {
         </p>
       )}
 
+      {/* Only when creating (owner's call): reading a card or signboard is
+          how a new company starts, not how an existing one is edited. */}
+      {!isEdit && <ScanCardSheet onApply={applyScan} />}
+
       <Field
         id={nameId}
         label={vi.companyForm.displayName}
@@ -292,6 +333,30 @@ export function CompanyForm({ company, returnTo, groups }: Props) {
             setValue("lng", nextLocation ? nextLocation.lng : Number.NaN);
           }}
         />
+        {/* Typed or scanned text with no coordinates: hand the lookup to
+            Google Maps rather than geocode it ourselves (CLAUDE.md §8). */}
+        {address?.trim() && !hasLocation && (
+          <div className="rounded-xl border border-dashed p-3">
+            <p className="text-xs leading-5 text-muted-foreground">
+              {vi.scan.findAddressHint}
+            </p>
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="mt-2 h-10 w-full gap-1.5"
+            >
+              <a
+                href={buildAddressSearchLink(address)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <MapPin className="size-4" aria-hidden />
+                {vi.scan.findAddress}
+              </a>
+            </Button>
+          </div>
+        )}
       </Field>
 
       <Field

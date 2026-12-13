@@ -26,6 +26,7 @@
 | Form | `react-hook-form` + `zod` |
 | Test | `vitest` cho toàn bộ logic thuần |
 | Bản đồ | **Leaflet** + ảnh nền OpenStreetMap — chỉ ở trang bản đồ chuyến (thêm 08/12/2026) |
+| Đọc chữ từ ảnh | **Tesseract.js** (OCR chạy ngay trên điện thoại, không AI) — chỉ ở trang tạo công ty (thêm 13/12/2026) |
 | Deploy | Vercel (FE) + Supabase Cloud (gói free) |
 
 Không thêm thư viện ngoài danh sách này nếu chưa hỏi chủ dự án.
@@ -42,6 +43,13 @@ nào ngoài Supabase. Gọi OSRM luôn đi qua server của mình, không từ t
 nền trực tiếp; server OSM thấy **vùng bản đồ đang xem**, không thấy toạ độ các điểm —
 ghim do Leaflet vẽ ngay trên trình duyệt. Dùng nhẹ, có ghi công OSM, đúng chính sách
 của họ; dùng nhiều thì chuyển sang nhà cung cấp ảnh nền khác.
+
+**Tesseract.js không phải dịch vụ ngoài**: engine (worker + WASM) được `postinstall`
+(`scripts/copy-ocr-assets.mjs`) chép từ `node_modules` vào `public/ocr/engine/`
+(gitignore), dữ liệu tiếng Việt **bản chuẩn** `vie.traineddata` (chủ dự án chọn hơn bản
+"fast" 0.5MB vì đọc dấu tốt hơn) được **commit** nén ở `public/ocr/lang/vie.traineddata.gz`
+(3.8MB). Mọi file đều tải từ chính site, không CDN; ảnh không rời điện thoại, không lưu.
+`ocr/` được loại khỏi matcher của middleware như `brand/` — file mã nguồn mở, không bí mật.
 
 Hai chỗ lệch so với cách làm thông thường, có lý do:
 
@@ -210,6 +218,19 @@ và nút **"Mở trên Google Maps"**.
   nhau chứ không lồng nhau: thân thẻ mở trang sửa, dải bên phải mở Maps. Ẩn khi đang
   ở chế độ gộp. Chữ xanh nhỏ dùng `brand-light` ở giao diện tối — `primary` chỉ đạt
   3.58:1 trên nền thẻ tối.
+- **Chụp ảnh để lấy thông tin** (thêm 13/12/2026, **chỉ ở trang tạo công ty**, chủ dự án
+  chọn): chụp danh thiếp / biển hiệu / phiếu giao → Tesseract.js đọc chữ **ngay trên máy,
+  không AI** (chủ dự án loại AI) → màn hình toàn màn hình liệt kê **từng dòng**: sửa chữ
+  tại chỗ, **chép** từng dòng (dòng có đúng một số thì chép số), chọn **trường** cho từng
+  dòng (Bỏ qua / Tên công ty / Địa chỉ / Số điện thoại / Người liên hệ / Ghi chú), hoặc
+  **tick nhiều dòng rồi gán một lần**. Mỗi dòng được **đoán sẵn** một trường để đỡ bấm,
+  người dùng đổi được hết. "Điền vào form" thì: tên công ty và địa chỉ được đặt, liên hệ
+  **nối thêm**, ghi chú **nối vào cuối**. Địa chỉ từ ảnh **không có toạ độ** (không
+  geocoding, mục 8) — dưới ô địa chỉ hiện nút **"Tìm địa chỉ này trên Google Maps"**
+  (`buildAddressSearchLink`) để lấy link dán lại; nếu ô địa chỉ đã có toạ độ từ link thì
+  địa chỉ từ ảnh vào ghi chú, không đè. Logic thuần ở `src/lib/ocr/card-text.ts` (tách
+  dòng, tìm số VN kể cả nhiều số một dòng, đoán trường không cần dấu, ghép kết quả, bỏ
+  nhãn "Địa chỉ:/ĐT:"), có test kể cả một lần đọc thật danh thiếp mẫu.
 - **Một dòng liên hệ chỉ cần có tên HOẶC có số** — cả hai đều không bắt buộc. Dòng trống
   cả hai thì bị bỏ khi lưu, không tạo bản ghi rác.
 - Số điện thoại có nhập thì phải đúng định dạng VN: 10–11 số bắt đầu bằng `0`, hoặc `+84`.
@@ -650,6 +671,7 @@ src/
     phone-actions.tsx               nút Zalo + Chép số dùng chung (form + trang chuyến)
     contact-rows.tsx                các dòng liên hệ: gọi + Zalo + chép (trang chuyến + bản đồ)
     trip-map.tsx                    bản đồ Leaflet, ghim có số
+    scan-card-sheet.tsx             chụp ảnh → các dòng chữ → gán trường (trang tạo công ty)
     settings-form.tsx
     address-input.tsx  account-menu.tsx  bottom-tabs.tsx
     logo.tsx  theme-script.tsx  theme-toggle.tsx  google-*.tsx
@@ -675,10 +697,12 @@ src/
     use-current-location.ts         Geolocation API
     use-visual-viewport.ts          phần màn hình bàn phím không che
     clipboard.ts                    chép chữ, có đường lùi cho trình duyệt trong app
+    ocr/                            recognize.ts (Tesseract.js, browser) + card-text.ts (thuần, có test)
   types/database.ts
 middleware.ts
 supabase/migrations/
-scripts/check-contrast.mjs
+scripts/check-contrast.mjs  scripts/copy-ocr-assets.mjs (postinstall)
+public/ocr/lang/vie.traineddata.gz  (commit)   public/ocr/engine/ (sinh ra, gitignore)
 docs/design.md  docs/database.md  docs/setup.md
 ```
 

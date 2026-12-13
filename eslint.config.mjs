@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Minified Tesseract.js engine copied from node_modules on install.
+    "public/ocr/**",
   ]),
 ]);
 

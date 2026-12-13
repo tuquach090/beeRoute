@@ -44,3 +44,6 @@ client_secret*.json
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Tesseract.js engine copied from node_modules on postinstall
+/public/ocr/engine/

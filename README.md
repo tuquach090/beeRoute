@@ -23,6 +23,8 @@ thật hằng ngày.**
   từ ngay trong app; lịch tháng đánh dấu chuyến đi tỉnh xa và ngày có lấy mẫu.
 - **Bản đồ chuyến**: xem vị trí các điểm giao của một chuyến thành ghim có số trên
   OpenStreetMap.
+- **Chụp ảnh để lấy thông tin**: chụp danh thiếp hay biển hiệu, đọc chữ ngay trên điện
+  thoại rồi gán từng dòng vào tên công ty, địa chỉ, số điện thoại.
 
 ## Điểm kỹ thuật nổi bật
 
@@ -38,6 +40,9 @@ thật hằng ngày.**
   chuyển cả hai về Singapore và di chuyển toàn bộ dữ liệu, ảnh sang hạ tầng mới mà
   không mất bản ghi nào.
 - **Ảnh nén phía client** bằng Canvas rồi tải thẳng lên Storage, không đi qua server.
+- **OCR không cần dịch vụ ngoài**: Tesseract.js chạy trên điện thoại, engine và dữ liệu
+  tiếng Việt tự phục vụ từ chính site; phần nhận số điện thoại và đoán trường là code
+  thuần có test.
 - **UX cho điện thoại**: màn hình chọn bám theo visual viewport để bàn phím không
   che nội dung; kiểm tra tương phản WCAG tự động cho cả giao diện sáng và tối.
 - **Schema quản lý bằng migration**, logic nghiệp vụ phủ hơn 200 test với vitest.
@@ -45,7 +50,7 @@ thật hằng ngày.**
 ## Công nghệ
 
 Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · shadcn/ui ·
-Supabase (Postgres, Auth, Storage) · Leaflet · vitest · Vercel
+Supabase (Postgres, Auth, Storage) · Leaflet · Tesseract.js · vitest · Vercel
 
 ## Tài liệu
 

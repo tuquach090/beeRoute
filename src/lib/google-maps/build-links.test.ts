@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildAddressSearchLink,
   buildPlaceLink,
   MAX_WAYPOINTS_PER_LINK,
   buildGoogleMapsLinks,
@@ -323,5 +324,15 @@ describe("buildPlaceLink", () => {
       buildPlaceLink({ location, name: "Kho", address: "10.7909, 106.6533" }),
     );
     expect(url.searchParams.get("query")).toBe("10.7909,106.6533");
+  });
+});
+
+describe("buildAddressSearchLink", () => {
+  it("searches the typed address as is", () => {
+    const url = new URL(buildAddressSearchLink("  Lô 12, KCN Tân Uyên "));
+    expect(url.origin + url.pathname).toBe(
+      "https://www.google.com/maps/search/",
+    );
+    expect(url.searchParams.get("query")).toBe("Lô 12, KCN Tân Uyên");
   });
 });

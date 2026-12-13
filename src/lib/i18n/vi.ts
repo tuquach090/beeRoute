@@ -187,6 +187,57 @@ export const vi = {
     none: "Không có nhóm",
     fieldHint: "Gom các công ty cùng khu vực hoặc cùng tuyến để dễ tìm.",
   },
+  scan: {
+    open: "Chụp ảnh để lấy thông tin",
+    title: "Lấy thông tin từ ảnh",
+    hint: "Chụp danh thiếp, biển hiệu hoặc phiếu giao hàng. App đọc chữ trong ảnh thành từng dòng để mày chép hoặc gán vào tên công ty, địa chỉ, số điện thoại…",
+    privacy:
+      "Đọc chữ ngay trên điện thoại, không gửi ảnh đi đâu và không lưu ảnh. Lần đầu cần tải bộ đọc chữ khoảng 10MB.",
+    photoAlt: "Ảnh vừa chụp",
+    loadingEngine: "Đang tải bộ đọc chữ… (chỉ lâu ở lần đầu)",
+    reading: (percent: number) => `Đang đọc chữ… ${percent}%`,
+    nothingFound:
+      "Không đọc được chữ nào. Chụp gần hơn, đủ sáng và giữ máy thẳng rồi thử lại.",
+    failed: "Không đọc được ảnh. Thử lại.",
+    tryAgain: "Chụp lại",
+    retake: "Chụp ảnh khác",
+    reviewHint:
+      "Mỗi dòng đã được đoán sẵn một trường; đổi lại nếu sai. Sửa chữ ngay trong ô nếu đọc nhầm. Tick nhiều dòng để gán cùng lúc.",
+    assignSelected: (n: number) => `Gán ${n} dòng:`,
+    chooseField: "Chọn trường…",
+    selectLine: "Chọn dòng này",
+    lineText: "Nội dung dòng",
+    fieldFor: "Gán dòng này vào",
+    copyLine: "Chép dòng này",
+    fields: {
+      ignore: "Bỏ qua",
+      company: "Tên công ty",
+      address: "Địa chỉ",
+      phone: "Số điện thoại",
+      contactName: "Người liên hệ",
+      note: "Ghi chú",
+    },
+    nothingAssigned: "Chưa gán dòng nào vào trường nào.",
+    summary: (r: {
+      displayName: string | null;
+      address: string | null;
+      note: string | null;
+      contacts: unknown[];
+    }) =>
+      [
+        r.displayName && "tên công ty",
+        r.address && "địa chỉ",
+        r.contacts.length > 0 && `${r.contacts.length} liên hệ`,
+        r.note && "ghi chú",
+      ]
+        .filter(Boolean)
+        .join(", ")
+        .replace(/^/, "Sẽ điền: ") + ".",
+    apply: "Điền vào form",
+    findAddress: "Tìm địa chỉ này trên Google Maps",
+    findAddressHint:
+      "Địa chỉ lấy từ ảnh chưa có toạ độ. Mở Google Maps, chọn đúng chỗ, chép link rồi dán lại vào ô địa chỉ.",
+  },
   merge: {
     start: "Gộp công ty trùng",
     selectHint:

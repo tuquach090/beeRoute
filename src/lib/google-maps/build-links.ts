@@ -182,3 +182,14 @@ export function buildPlaceLink(point: {
   });
   return `https://www.google.com/maps/search/?${params.toString()}`;
 }
+
+/**
+ * Searches Google Maps for a typed address — for an address read off a photo,
+ * which has no coordinates yet. The rider opens the place Maps finds, copies
+ * its link and pastes it back, which is how every location in the app gets
+ * its coordinates (CLAUDE.md §8): Maps does the lookup, not us.
+ */
+export function buildAddressSearchLink(address: string): string {
+  const params = new URLSearchParams({ api: "1", query: address.trim() });
+  return `https://www.google.com/maps/search/?${params.toString()}`;
+}
