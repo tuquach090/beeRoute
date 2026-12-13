@@ -40,3 +40,55 @@ export function boxPercent(
     height: pct(box.y1 - box.y0, height),
   };
 }
+
+/** The box between two points dragged on the photo, clipped to it. */
+export function boxFromDrag(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  width: number,
+  height: number,
+): Box {
+  const clampX = (v: number) => Math.min(width, Math.max(0, v));
+  const clampY = (v: number) => Math.min(height, Math.max(0, v));
+  return {
+    x0: clampX(Math.min(a.x, b.x)),
+    y0: clampY(Math.min(a.y, b.y)),
+    x1: clampX(Math.max(a.x, b.x)),
+    y1: clampY(Math.max(a.y, b.y)),
+  };
+}
+
+/** True when the middle of `box` lies inside `region`. */
+export function centreInside(box: Box, region: Box): boolean {
+  const x = (box.x0 + box.x1) / 2;
+  const y = (box.y0 + box.y1) / 2;
+  return x >= region.x0 && x <= region.x1 && y >= region.y0 && y <= region.y1;
+}
+
+/**
+ * Rows after the rider re-read a region: the rows whose middle lies inside
+ * it are replaced by the new ones, at the place of the first one replaced —
+ * or, when none was, before the first row lower down the photo — so the
+ * rows stay in reading order, which the result is built in.
+ */
+export function replaceRegionRows<T extends { box: Box }>(
+  rows: T[],
+  region: Box,
+  fresh: T[],
+): { rows: T[]; firstNew: number } {
+  const kept: T[] = [];
+  let at = -1;
+  rows.forEach((row) => {
+    if (centreInside(row.box, region)) {
+      if (at < 0) at = kept.length;
+    } else kept.push(row);
+  });
+  if (at < 0) {
+    at = kept.findIndex((row) => row.box.y0 > region.y0);
+    if (at < 0) at = kept.length;
+  }
+  return {
+    rows: [...kept.slice(0, at), ...fresh, ...kept.slice(at)],
+    firstNew: at,
+  };
+}

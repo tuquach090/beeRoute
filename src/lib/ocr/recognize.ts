@@ -1,7 +1,14 @@
 import type { Worker } from "tesseract.js";
 import { UndecodableImageError } from "@/lib/images/compress";
 import { cropToPixels, type CropBox } from "./crop";
-import { mergeReads, wordsToLines, type OcrLine, type OcrWord } from "./layout";
+import type { Box } from "./boxes";
+import {
+  blockLines,
+  mergeReads,
+  wordsToLines,
+  type OcrLine,
+  type OcrWord,
+} from "./layout";
 import {
   binarize,
   estimateSkew,
@@ -97,7 +104,13 @@ export type ReadResult = {
    * The framed, straightened photo exactly as it was read, so each line's
    * box lands on its print when drawn over it.
    */
-  image: { blob: Blob; width: number; height: number } | null;
+  image: {
+    blob: Blob;
+    /** The same picture, kept decoded for reading a framed region again. */
+    bitmap: ImageBitmap;
+    width: number;
+    height: number;
+  } | null;
 };
 
 /** Straightening below this is noise, not tilt. */
@@ -163,6 +176,7 @@ export async function readPhoto(
   const preview = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/jpeg", 0.75),
   );
+  const straightened = await createImageBitmap(canvas);
 
   // The smaller copy for the second read, taken while the canvas still
   // holds the straightened colour photo.
@@ -186,9 +200,12 @@ export async function readPhoto(
     const full = await readWords(worker, canvas, 1);
     span = [0.7, 1];
     const reduced = await readWords(worker, small, width / small.width);
+    if (!preview) straightened.close();
     return {
       lines: wordsToLines(mergeReads(full, reduced)),
-      image: preview ? { blob: preview, width, height } : null,
+      image: preview
+        ? { blob: preview, bitmap: straightened, width, height }
+        : null,
     };
   } finally {
     listener = null;
@@ -232,6 +249,61 @@ async function readWords(
             y1: word.bbox.y1 * scale,
           });
   return words;
+}
+
+/**
+ * Reads again just the region the rider framed on the straightened photo.
+ *
+ * The whole-photo read misses words now and then — "…MAY CH" for "…MAY CHÂU
+ * SƠN", an address without its house number. Framed by hand, at the same
+ * size and in colour, with Tesseract reading one block instead of hunting
+ * for sparse text, both came back whole (owner's photo, 13/12/2026). Boxes
+ * come back in the photo's pixels, like the first read's.
+ */
+export async function readRegion(
+  bitmap: ImageBitmap,
+  region: Box,
+): Promise<OcrLine[]> {
+  const x = Math.floor(region.x0);
+  const y = Math.floor(region.y0);
+  const width = Math.max(1, Math.ceil(region.x1) - x);
+  const height = Math.max(1, Math.ceil(region.y1) - y);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas");
+  ctx.drawImage(bitmap, x, y, width, height, 0, 0, width, height);
+
+  const worker = await getWorker();
+  const T = await import("tesseract.js").then((m) =>
+    "default" in m ? m.default : m,
+  );
+  try {
+    await worker.setParameters({
+      tessedit_pageseg_mode: T.PSM.SINGLE_BLOCK,
+    });
+    const { data } = await worker.recognize(canvas, {}, { blocks: true });
+    const lines: { words: OcrWord[] }[] = [];
+    for (const block of data.blocks ?? [])
+      for (const paragraph of block.paragraphs)
+        for (const line of paragraph.lines)
+          lines.push({
+            words: line.words.map((word) => ({
+              text: word.text,
+              confidence: word.confidence,
+              x0: word.bbox.x0 + x,
+              y0: word.bbox.y0 + y,
+              x1: word.bbox.x1 + x,
+              y1: word.bbox.y1 + y,
+            })),
+          });
+    return blockLines(lines);
+  } finally {
+    await worker.setParameters({ tessedit_pageseg_mode: T.PSM.SPARSE_TEXT });
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
 
 /** Frees the engine's memory (tens of MB) once the scan screen closes. */

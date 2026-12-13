@@ -212,6 +212,13 @@ export const vi = {
     viewPhoto: "Trên ảnh",
     photoHint:
       "Chạm vào khung để chép dòng đó, rồi sửa hoặc gán trường ở dưới.",
+    drawRegion: "Khoanh vùng",
+    stopDrawing: "Thôi khoanh",
+    drawHint:
+      "Kéo một khung ôm sát chữ cần lấy (một dòng hoặc vài dòng). App đọc riêng vùng đó và thay các dòng cũ trong vùng.",
+    regionReading: "Đang đọc vùng đã khoanh…",
+    regionNothing:
+      "Không đọc được chữ trong vùng này. Bấm Khoanh vùng, kéo khung sát chữ hơn (phóng to cho dễ) rồi thử lại.",
     zoomIn: "Phóng to",
     zoomOut: "Thu nhỏ",
     copiedFromPhoto: "Đã chép dòng này",

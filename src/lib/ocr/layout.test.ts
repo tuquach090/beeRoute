@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeReads, wordsToLines, type OcrWord } from "./layout";
+import { blockLines, mergeReads, wordsToLines, type OcrWord } from "./layout";
 
 /** A word box: text, left edge, top edge; 20px tall, 12px a letter. */
 function w(text: string, x0: number, y0: number, confidence = 90): OcrWord {
@@ -119,15 +119,18 @@ describe("wordsToLines", () => {
     ]);
   });
 
-  it("gives each line the box around its words, for showing it on the photo", () => {
-    expect(wordsToLines([w("Chị", 100, 60), w("Lan", 150, 62)])[0].box).toEqual(
-      {
-        x0: 100,
-        y0: 60,
-        x1: 186,
-        y1: 82,
-      },
-    );
+  it("frames a line by its words, its height not stretched by a speck", () => {
+    const speck = {
+      text: "ầ",
+      confidence: 90,
+      x0: 200,
+      y0: 20,
+      x1: 212,
+      y1: 80,
+    };
+    expect(
+      wordsToLines([w("Chị", 100, 60), w("Lan", 150, 60), speck])[0].box,
+    ).toEqual({ x0: 100, y0: 60, x1: 212, y1: 80 });
   });
 
   it("returns nothing for nothing", () => {
@@ -160,5 +163,24 @@ describe("mergeReads", () => {
     expect(
       texts(mergeReads([w("Hotline", 10, 10)], [w("Zalo", 10, 300)])),
     ).toEqual(["Hotline", "Zalo"]);
+  });
+});
+
+describe("blockLines", () => {
+  it("keeps the engine's own lines, minus dust, scored the same way", () => {
+    const lines = blockLines([
+      { words: [w("~", 0, 0, 10), w("Ễ", 20, 0, 12)] },
+      {
+        words: [
+          w("VP", 0, 40, 93),
+          w("CÔNG", 40, 40, 96),
+          w("TY", 100, 40, 90),
+        ],
+      },
+    ]);
+    expect(lines.map((l) => [l.text, l.unclear])).toEqual([
+      ["VP CÔNG TY", false],
+    ]);
+    expect(lines[0].box).toEqual({ x0: 0, y0: 40, x1: 124, y1: 60 });
   });
 });

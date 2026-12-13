@@ -14,6 +14,7 @@ import {
   Maximize,
   RotateCw,
   ScanText,
+  SquareDashed,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -36,7 +37,7 @@ import {
   PhotoBoxes,
   type ReadImage,
 } from "@/components/scan-photo-view";
-import type { Box } from "@/lib/ocr/boxes";
+import { replaceRegionRows, type Box } from "@/lib/ocr/boxes";
 import { copyText } from "@/lib/clipboard";
 import {
   LINE_FIELDS,
@@ -52,6 +53,7 @@ import { rotateClockwise, type Rotation } from "@/lib/ocr/preprocess";
 import {
   loadPhoto,
   readPhoto,
+  readRegion,
   releaseOcr,
   type OcrProgress,
 } from "@/lib/ocr/recognize";
@@ -110,6 +112,11 @@ export function ScanCardSheet({
   const [active, setActive] = useState<number | null>(null);
   const [zoomed, setZoomed] = useState(false);
   const [copiedActive, setCopiedActive] = useState(false);
+  // Framing a region by hand to read it again (readRegion).
+  const [drawing, setDrawing] = useState(false);
+  const [regionState, setRegionState] = useState<
+    "idle" | "reading" | "nothing"
+  >("idle");
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
@@ -119,7 +126,10 @@ export function ScanCardSheet({
   useEffect(() => () => photo?.close(), [photo]);
   useEffect(
     () => () => {
-      if (readImage) URL.revokeObjectURL(readImage.url);
+      if (readImage) {
+        URL.revokeObjectURL(readImage.url);
+        readImage.bitmap.close();
+      }
     },
     [readImage],
   );
@@ -144,6 +154,8 @@ export function ScanCardSheet({
     setView("list");
     setActive(null);
     setZoomed(false);
+    setDrawing(false);
+    setRegionState("idle");
     setSelected(new Set());
   }
 
@@ -248,6 +260,39 @@ export function ScanCardSheet({
     setCopiedActive(false);
     await copyText(copyTextFor(rows[index].text));
     setCopiedActive(true);
+  }
+
+  async function readFramed(region: Box) {
+    if (!readImage) return;
+    setDrawing(false);
+    setRegionState("reading");
+    try {
+      const lines = await readRegion(readImage.bitmap, region);
+      if (lines.every((l) => l.unclear)) {
+        setRegionState("nothing");
+        return;
+      }
+      const guesses = guessFields(lines.map((l) => l.text));
+      const fresh: Row[] = lines.map((l, i) => ({
+        text: l.text,
+        unclear: l.unclear,
+        field: l.unclear ? "ignore" : guesses[i],
+        box: l.box,
+      }));
+      const next = replaceRegionRows(rows, region, fresh);
+      setRows(next.rows);
+      // Indexes moved; a tick on a replaced row would land on another.
+      setSelected(new Set());
+      setRegionState("idle");
+      const first = fresh.findIndex((r) => !r.unclear);
+      const index = next.firstNew + Math.max(0, first);
+      setActive(index);
+      setCopiedActive(false);
+      await copyText(copyTextFor(next.rows[index].text));
+      setCopiedActive(true);
+    } catch {
+      setRegionState("nothing");
+    }
   }
 
   function apply() {
@@ -470,14 +515,47 @@ export function ScanCardSheet({
 
           {stage.kind === "review" && view === "photo" && readImage && (
             <>
-              <div className="flex items-center gap-2">
-                <p className="text-muted-foreground min-w-0 flex-1 text-xs leading-5">
-                  {vi.scan.photoHint}
-                </p>
+              <p
+                className={cn(
+                  "text-xs leading-5",
+                  regionState === "nothing"
+                    ? "text-destructive"
+                    : "text-muted-foreground",
+                )}
+                aria-live="polite"
+              >
+                {regionState === "reading" ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                    {vi.scan.regionReading}
+                  </span>
+                ) : regionState === "nothing" ? (
+                  vi.scan.regionNothing
+                ) : drawing ? (
+                  vi.scan.drawHint
+                ) : (
+                  vi.scan.photoHint
+                )}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant={drawing ? "default" : "outline"}
+                  aria-pressed={drawing}
+                  className="h-10 gap-1.5"
+                  disabled={regionState === "reading"}
+                  onClick={() => {
+                    setDrawing((d) => !d);
+                    setRegionState("idle");
+                  }}
+                >
+                  <SquareDashed className="size-4" aria-hidden />
+                  {drawing ? vi.scan.stopDrawing : vi.scan.drawRegion}
+                </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-10 shrink-0 gap-1.5"
+                  className="h-10 gap-1.5"
                   onClick={() => setZoomed((z) => !z)}
                 >
                   {zoomed ? (
@@ -494,6 +572,8 @@ export function ScanCardSheet({
                 active={active}
                 zoomed={zoomed}
                 onPick={pick}
+                drawing={drawing && regionState !== "reading"}
+                onRegion={readFramed}
               />
             </>
           )}
@@ -739,6 +819,7 @@ function ScanRow({
 /** Decodes the read image once, for the strips and the photo view. */
 async function decodeReadImage(image: {
   blob: Blob;
+  bitmap: ImageBitmap;
   width: number;
   height: number;
 }): Promise<ReadImage | null> {
@@ -749,7 +830,14 @@ async function decodeReadImage(image: {
     await element.decode();
   } catch {
     URL.revokeObjectURL(url);
+    image.bitmap.close();
     return null;
   }
-  return { url, element, width: image.width, height: image.height };
+  return {
+    url,
+    element,
+    bitmap: image.bitmap,
+    width: image.width,
+    height: image.height,
+  };
 }

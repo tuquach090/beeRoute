@@ -67,15 +67,7 @@ function median(values: number[]): number {
 export function wordsToLines(words: OcrWord[]): OcrLine[] {
   const kept = words
     .map((w) => ({ ...w, text: w.text.trim() }))
-    .filter(
-      (w) =>
-        w.text !== "" &&
-        hasLetterOrDigit(w.text) &&
-        (w.confidence >= MIN_WORD_CONFIDENCE ||
-          (w.confidence >= MIN_PLAIN_WORD_CONFIDENCE &&
-            PLAIN_WORD.test(w.text))) &&
-        w.y1 > w.y0,
-    );
+    .filter(keepWord);
   if (kept.length === 0) return [];
 
   const lineHeight = median(kept.map(height));
@@ -121,6 +113,31 @@ export function wordsToLines(words: OcrWord[]): OcrLine[] {
   }
   flush();
   return ordered.map(toLine);
+}
+
+/** Whether a word is print worth showing, not glare or dust. */
+function keepWord(w: OcrWord): boolean {
+  return (
+    w.text !== "" &&
+    hasLetterOrDigit(w.text) &&
+    (w.confidence >= MIN_WORD_CONFIDENCE ||
+      (w.confidence >= MIN_PLAIN_WORD_CONFIDENCE && PLAIN_WORD.test(w.text))) &&
+    w.y1 > w.y0
+  );
+}
+
+/**
+ * Lines as Tesseract itself split them, for a region the rider framed by
+ * hand: there the engine reads one block, in order, and its own lines are
+ * right. Words are filtered and scored exactly as for the whole photo.
+ */
+export function blockLines(lines: { words: OcrWord[] }[]): OcrLine[] {
+  return lines
+    .map((line) =>
+      line.words.map((w) => ({ ...w, text: w.text.trim() })).filter(keepWord),
+    )
+    .filter((words) => words.length > 0)
+    .map(toLine);
 }
 
 const centre = (w: OcrWord) => (w.y0 + w.y1) / 2;
@@ -171,11 +188,13 @@ function toLine(words: OcrWord[]): OcrLine {
   return {
     text,
     confidence,
+    // Height from the middle word, not the tallest: one misread speck with
+    // a tall box would otherwise stretch the frame over the line above.
     box: {
       x0: Math.min(...words.map((w) => w.x0)),
-      y0: Math.min(...words.map((w) => w.y0)),
+      y0: median(words.map((w) => w.y0)),
       x1: Math.max(...words.map((w) => w.x1)),
-      y1: Math.max(...words.map((w) => w.y1)),
+      y1: median(words.map((w) => w.y1)),
     },
     unclear:
       (confidence < CLEAR_LINE_CONFIDENCE && !anchored) ||

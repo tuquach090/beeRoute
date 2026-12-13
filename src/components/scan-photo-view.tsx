@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { boxPercent, paddedBox, type Box } from "@/lib/ocr/boxes";
+import { useEffect, useRef, useState } from "react";
+import { boxFromDrag, boxPercent, paddedBox, type Box } from "@/lib/ocr/boxes";
 import type { LineField } from "@/lib/ocr/card-text";
 import { cn } from "@/lib/utils";
 import { vi } from "@/lib/i18n/vi";
@@ -10,6 +10,8 @@ import { vi } from "@/lib/i18n/vi";
 export type ReadImage = {
   url: string;
   element: HTMLImageElement;
+  /** For reading a framed region again (readRegion). */
+  bitmap: ImageBitmap;
   width: number;
   height: number;
 };
@@ -67,10 +69,16 @@ export function LineSnippet({ image, box }: { image: ReadImage; box: Box }) {
   );
 }
 
+/** Smaller than this, a drag was a slip of the finger, not a frame. */
+const MIN_REGION_PX = 12;
+
 /**
  * The photo with a frame around every line that was read. Tapping a frame
  * hands it to `onPick` (which copies it and opens it for editing). Frames are
  * placed in percentages, so zooming is just making the picture wider.
+ *
+ * While `drawing`, the frames step aside and a drag draws a region instead,
+ * handed to `onRegion` in the photo's pixels to be read again.
  */
 export function PhotoBoxes({
   image,
@@ -78,16 +86,68 @@ export function PhotoBoxes({
   active,
   zoomed,
   onPick,
+  drawing,
+  onRegion,
 }: {
   image: ReadImage;
   lines: { text: string; field: LineField; unclear: boolean; box: Box }[];
   active: number | null;
   zoomed: boolean;
   onPick: (index: number) => void;
+  drawing: boolean;
+  onRegion: (region: Box) => void;
 }) {
+  const surface = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{
+    pointerId: number;
+    from: { x: number; y: number };
+    to: { x: number; y: number };
+  } | null>(null);
+
+  /** A pointer position in the photo's own pixels. */
+  function toPhoto(e: React.PointerEvent) {
+    const rect = surface.current!.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * image.width,
+      y: ((e.clientY - rect.top) / rect.height) * image.height,
+    };
+  }
+
+  const region =
+    drag && boxFromDrag(drag.from, drag.to, image.width, image.height);
+
   return (
     <div className="overflow-auto overscroll-contain rounded-xl border bg-white">
-      <div className="relative" style={{ width: zoomed ? "250%" : "100%" }}>
+      <div
+        ref={surface}
+        className={cn("relative", drawing && "cursor-crosshair touch-none")}
+        style={{ width: zoomed ? "250%" : "100%" }}
+        onPointerDown={(e) => {
+          if (!drawing) return;
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          const p = toPhoto(e);
+          setDrag({ pointerId: e.pointerId, from: p, to: p });
+        }}
+        onPointerMove={(e) => {
+          if (drag?.pointerId !== e.pointerId) return;
+          setDrag({ ...drag, to: toPhoto(e) });
+        }}
+        onPointerUp={(e) => {
+          if (drag?.pointerId !== e.pointerId || !region) return;
+          setDrag(null);
+          // Compare on screen: a tap on a zoomed-out photo is a few photo
+          // pixels wide but many more on a 2400px photo.
+          const rect = surface.current!.getBoundingClientRect();
+          const onScreen = rect.width / image.width;
+          if (
+            (region.x1 - region.x0) * onScreen >= MIN_REGION_PX &&
+            (region.y1 - region.y0) * onScreen >= MIN_REGION_PX
+          )
+            onRegion(region);
+        }}
+        onPointerCancel={() => setDrag(null)}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={image.url}
@@ -103,7 +163,9 @@ export function PhotoBoxes({
             aria-label={line.text}
             aria-pressed={active === index}
             style={boxPercent(line.box, image.width, image.height)}
+            tabIndex={drawing ? -1 : undefined}
             className={cn(
+              drawing && "pointer-events-none opacity-40",
               // A taller invisible hit area than the frame: lines of print
               // are only a few pixels high on a phone.
               "absolute rounded-sm border-2 after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
@@ -116,6 +178,13 @@ export function PhotoBoxes({
             )}
           />
         ))}
+        {region && (
+          <div
+            aria-hidden
+            className="border-honey bg-honey/20 ring-ink pointer-events-none absolute border-2 ring-1"
+            style={boxPercent(region, image.width, image.height)}
+          />
+        )}
       </div>
     </div>
   );

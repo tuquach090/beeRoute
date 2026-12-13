@@ -231,7 +231,10 @@ và nút **"Mở trên Google Maps"**.
   dùng CSS background của cả ảnh — iOS sẽ giữ một bản to cho mỗi dòng). Chế độ **"Trên
   ảnh"**: ảnh đã đọc (đã xoay thẳng) với **khung quanh từng dòng**; chạm khung là **chép
   luôn** dòng đó và mở nó ở dưới để sửa / gán trường; có nút Phóng to (`scan-photo-view.tsx`,
-  vị trí khung ở `src/lib/ocr/boxes.ts`).
+  vị trí khung ở `src/lib/ocr/boxes.ts`). Đọc cả trang đôi khi **sót từ** ("…MAY CH", địa chỉ
+  mất số nhà) → nút **Khoanh vùng**: kéo khung quanh chữ, app **đọc riêng vùng đó**
+  (`readRegion`: ảnh màu đã xoay thẳng, đúng cỡ, Tesseract chế độ một khối) và **thay các
+  dòng cũ nằm trong vùng**, giữ thứ tự đọc. Trên ảnh mẫu cả hai dòng sót đều ra đủ.
   "Điền vào form" thì: tên công ty và địa chỉ được đặt, liên hệ **nối thêm**, ghi chú
   **nối vào cuối**. Địa chỉ từ ảnh **không có toạ độ** (không geocoding, mục 8) — dưới ô
   địa chỉ hiện nút **"Tìm địa chỉ này trên Google Maps"** (`buildAddressSearchLink`) để
