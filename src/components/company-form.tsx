@@ -396,13 +396,14 @@ export function CompanyForm({ company, returnTo, groups }: Props) {
         open={creatingGroup}
         onOpenChange={setCreatingGroup}
         title={vi.groups.createTitle}
-        onSubmit={async (name) => {
-          const result = await createGroup(name);
+        onSubmit={async (name, isFar) => {
+          const result = await createGroup(name, isFar);
           if (!result.ok) return result;
           setGroupList((prev) =>
-            [...prev, { id: result.id, name: result.name }].sort((a, b) =>
-              a.name.localeCompare(b.name, "vi"),
-            ),
+            [
+              ...prev,
+              { id: result.id, name: result.name, is_far: result.is_far },
+            ].sort((a, b) => a.name.localeCompare(b.name, "vi")),
           );
           // File this company in the group just made — why it was made.
           setValue("groupId", result.id);

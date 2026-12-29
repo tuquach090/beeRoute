@@ -333,7 +333,11 @@ sách (`src/lib/trips/map-points.ts`, có test).
 **Tỉnh xa = đúng 1 điểm và `total_straight_km` > 60** (`FAR_TRIP_MIN_KM` trong
 `src/lib/trips/classify.ts`) — luật của chủ dự án. Dùng đúng con số chim bay đang
 hiện trong app để nhãn khớp với số ghi bên cạnh; 60km chim bay ≈ 75–80km đường thật.
-Tính lúc đọc, không lưu cột nào.
+**Hoặc** (thêm 29/12/2026) chuyến có ghé **bất kỳ** công ty nào thuộc một **nhóm được
+bật "Nhóm tỉnh xa / đi xa"** (`company_groups.is_far`), bất kể km và số điểm. Công tắc
+nằm trong hộp tạo nhóm và màn hình sửa nhóm; nhóm bật có huy hiệu đỏ **Tỉnh xa** ở đầu
+nhóm. Tính lúc đọc, không lưu cột nào lên chuyến — bật/tắt nhóm thì chuyến cũ đổi nhãn
+theo; công ty đã xoá (`company_id` NULL) thì không còn tính.
 
 Màu đỏ là token `--far` / `--far-foreground` (`#E11D48` sáng, `#F43F5E` tối), đã có
 trong `npm run check:contrast`. Đã thử tím trước nhưng nhìn lẫn với xanh. Chấm vàng mật chỉ đạt 1.6:1 trên nền trắng nên
@@ -491,7 +495,8 @@ Khác với bản đặc tả ban đầu:
 - `companies` có thêm cột **`is_public boolean not null default false`**.
   Đặt tên `is_public` chứ không phải `public` vì `public` cũng là tên schema trong Postgres.
 - `company_contacts.phone` **cho phép NULL** (mục 5.3).
-- `company_groups` + `companies.group_id` (thêm 29/11/2026, mục 5.3). **Chỉ chủ sở hữu
+- `company_groups` + `companies.group_id` (thêm 29/11/2026, mục 5.3); cột
+  `company_groups.is_far` (thêm 29/12/2026, nhóm tỉnh xa, mục 5.5). **Chỉ chủ sở hữu
   thấy.** Khoá ngoại ghép `(group_id, user_id)` để không xếp được công ty vào nhóm
   của người khác; `on delete set null (group_id)` để xoá nhóm không xoá công ty. Tên
   nhóm không trùng bằng unique index thật. Chi tiết ở `docs/database.md`.

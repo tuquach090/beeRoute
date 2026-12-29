@@ -61,7 +61,7 @@ export async function listOwnGroups(): Promise<GroupLite[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("company_groups")
-    .select("id, name")
+    .select("id, name, is_far")
     .order("name", { ascending: true });
 
   if (error) throw new Error(error.message);

@@ -19,6 +19,12 @@ describe("isFarTrip", () => {
   it("is not a short single drop", () => {
     expect(isFarTrip(1, 12)).toBe(false);
   });
+
+  it("is any trip calling at a company in a group marked far", () => {
+    expect(isFarTrip(1, 12, true)).toBe(true);
+    expect(isFarTrip(6, 30, true)).toBe(true);
+    expect(isFarTrip(6, 30, false)).toBe(false);
+  });
 });
 
 describe("dayMarks", () => {

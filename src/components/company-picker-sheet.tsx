@@ -213,6 +213,7 @@ export function CompanyPickerSheet({
                     key={group.id}
                     name={group.name}
                     count={members.length}
+                    far={group.is_far}
                     open={searching || openGroups.has(group.id)}
                     onToggle={() => toggleGroup(group.id)}
                     actions={

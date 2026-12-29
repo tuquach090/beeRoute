@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -18,9 +19,9 @@ import { vi } from "@/lib/i18n/vi";
 type SubmitResult = { ok: true } | { ok: false; message: string };
 
 /**
- * Asks for a group name — creating one, or renaming. The caller does the
- * saving in `onSubmit`; a refusal (say, a duplicate name) stays in the dialog
- * so the rider can fix it without retyping.
+ * Asks for a new group's name, and whether it is a "tỉnh xa" group. The
+ * caller does the saving in `onSubmit`; a refusal (say, a duplicate name)
+ * stays in the dialog so the rider can fix it without retyping.
  */
 export function GroupNameDialog({
   open,
@@ -33,10 +34,11 @@ export function GroupNameDialog({
   onOpenChange: (open: boolean) => void;
   title: string;
   initialName?: string;
-  onSubmit: (name: string) => Promise<SubmitResult>;
+  onSubmit: (name: string, isFar: boolean) => Promise<SubmitResult>;
 }) {
   const inputId = useId();
   const [name, setName] = useState(initialName);
+  const [isFar, setIsFar] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -44,6 +46,7 @@ export function GroupNameDialog({
     if (pending) return;
     if (next) {
       setName(initialName);
+      setIsFar(false);
       setError(null);
     }
     onOpenChange(next);
@@ -55,7 +58,7 @@ export function GroupNameDialog({
     e.stopPropagation();
     setError(null);
     startTransition(async () => {
-      const result = await onSubmit(name);
+      const result = await onSubmit(name, isFar);
       if (result.ok) onOpenChange(false);
       else setError(result.message);
     });
@@ -88,6 +91,8 @@ export function GroupNameDialog({
             {error && <p className="text-destructive text-xs">{error}</p>}
           </div>
 
+          <FarGroupSwitch checked={isFar} onCheckedChange={setIsFar} />
+
           <DialogFooter className="flex-row gap-3">
             <Button
               type="button"
@@ -112,5 +117,30 @@ export function GroupNameDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The "tỉnh xa / đi xa" switch on a group (owner, 29/12/2026): trips that call
+ * at a company in the group show as far trips on the calendar. Shared by the
+ * new-group dialog and the group editor.
+ */
+export function FarGroupSwitch({
+  checked,
+  onCheckedChange,
+}: {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3">
+      <Switch checked={checked} onCheckedChange={onCheckedChange} />
+      <span>
+        <span className="block text-sm font-semibold">{vi.groups.far}</span>
+        <span className="text-muted-foreground mt-0.5 block text-xs leading-5">
+          {vi.groups.farHint}
+        </span>
+      </span>
+    </label>
   );
 }

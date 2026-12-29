@@ -24,7 +24,7 @@ export type TripSummary = {
   /** Stops where a sample was taken. */
   sample_count: number;
   delivered_count: number;
-  /** One stop beyond FAR_TRIP_MIN_KM — see classify.ts. */
+  /** One stop beyond FAR_TRIP_MIN_KM, or a stop in a far group — classify.ts. */
   is_far: boolean;
 };
 
@@ -109,7 +109,7 @@ export async function listTripsForMonth(ym: YearMonth): Promise<TripSummary[]> {
   const { data, error } = await supabase
     .from("trips")
     .select(
-      "id, trip_date, slot, slot_position, total_straight_km, method, trip_stops(id, sort_order, display_name, sample_taken, delivered_at)",
+      "id, trip_date, slot, slot_position, total_straight_km, method, trip_stops(id, sort_order, company_id, display_name, sample_taken, delivered_at)",
     )
     .eq("user_id", user.id)
     .gte("trip_date", from)
@@ -119,9 +119,12 @@ export async function listTripsForMonth(ym: YearMonth): Promise<TripSummary[]> {
 
   if (error) throw new Error(error.message);
 
+  const farCompanies = await companiesInFarGroups(supabase);
+
   type RawStop = {
     id: string;
     sort_order: number;
+    company_id: string | null;
     display_name: string;
     sample_taken: boolean;
     delivered_at: string | null;
@@ -143,9 +146,40 @@ export async function listTripsForMonth(ym: YearMonth): Promise<TripSummary[]> {
       stop_names: stops.map((s) => s.display_name),
       sample_count: stops.filter((s) => s.sample_taken).length,
       delivered_count: stops.filter((s) => s.delivered_at !== null).length,
-      is_far: isFarTrip(stops.length, r.total_straight_km),
+      is_far: isFarTrip(
+        stops.length,
+        r.total_straight_km,
+        stops.some((s) => s.company_id && farCompanies.has(s.company_id)),
+      ),
     };
   });
+}
+
+/**
+ * Companies filed in a group the rider marked "tỉnh xa". Read live, like the
+ * km rule: re-marking a group re-labels past trips too. Two small queries
+ * rather than an embed through the composite group key, and the second is
+ * skipped when no group is marked — the usual case.
+ */
+async function companiesInFarGroups(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+): Promise<Set<string>> {
+  const { data: groups, error } = await supabase
+    .from("company_groups")
+    .select("id")
+    .eq("is_far", true);
+  if (error) throw new Error(error.message);
+  if (!groups || groups.length === 0) return new Set();
+
+  const { data: companies, error: companiesError } = await supabase
+    .from("companies")
+    .select("id")
+    .in(
+      "group_id",
+      groups.map((g) => g.id),
+    );
+  if (companiesError) throw new Error(companiesError.message);
+  return new Set((companies ?? []).map((c) => c.id));
 }
 
 export async function getTrip(id: string): Promise<TripDetail | null> {

@@ -158,6 +158,10 @@ export const vi = {
   },
 
   groups: {
+    far: "Nhóm tỉnh xa / đi xa",
+    farHint:
+      "Bật lên thì chuyến nào có ghé công ty trong nhóm này sẽ hiện là Tỉnh xa trên lịch (vạch đỏ, nhãn Tỉnh xa).",
+    farBadge: "Tỉnh xa",
     create: "Tạo nhóm",
     createTitle: "Tạo nhóm mới",
     edit: "Sửa nhóm",

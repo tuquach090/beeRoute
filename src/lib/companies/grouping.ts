@@ -1,6 +1,11 @@
 import { companySearchFields, matchesSearch } from "./match";
 
-export type GroupLite = { id: string; name: string };
+export type GroupLite = {
+  id: string;
+  name: string;
+  /** Marked "tỉnh xa": trips calling here show as far on the calendar. */
+  is_far: boolean;
+};
 
 type Groupable = {
   id: string;

@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { FarGroupSwitch } from "@/components/group-name-dialog";
 import { Label } from "@/components/ui/label";
 import { updateGroup } from "@/lib/companies/actions";
 import { companySearchFields, matchesSearch } from "@/lib/companies/match";
@@ -48,6 +49,7 @@ export function GroupEditSheet({
   const nameId = useId();
   const viewport = useVisualViewport();
   const [name, setName] = useState(group.name);
+  const [isFar, setIsFar] = useState(group.is_far);
   const [selected, setSelected] = useState<Set<string>>(
     () =>
       new Set(
@@ -80,6 +82,7 @@ export function GroupEditSheet({
       const result = await updateGroup(group.id, {
         name,
         memberIds: [...selected],
+        isFar,
       });
       if (!result.ok) {
         setError(result.message);
@@ -141,6 +144,8 @@ export function GroupEditSheet({
               className="h-12"
             />
           </div>
+
+          <FarGroupSwitch checked={isFar} onCheckedChange={setIsFar} />
 
           <div className="relative">
             <Search

@@ -181,7 +181,8 @@ export async function deleteCompany(
 }
 
 type GroupResult =
-  { ok: true; id: string; name: string } | { ok: false; message: string };
+  | { ok: true; id: string; name: string; is_far: boolean }
+  | { ok: false; message: string };
 
 /** Postgres' unique-violation code: the name is taken (case ignored). */
 const UNIQUE_VIOLATION = "23505";
@@ -190,7 +191,10 @@ const UNIQUE_VIOLATION = "23505";
  * Creates a group and hands it back, so the caller can select it at once —
  * the "tạo nhanh" buttons on the list and in the company form.
  */
-export async function createGroup(raw: unknown): Promise<GroupResult> {
+export async function createGroup(
+  raw: unknown,
+  isFar: unknown = false,
+): Promise<GroupResult> {
   const parsed = groupNameSchema.safeParse(raw);
   if (!parsed.success) {
     return { ok: false, message: parsed.error.issues[0]?.message ?? "" };
@@ -199,8 +203,8 @@ export async function createGroup(raw: unknown): Promise<GroupResult> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("company_groups")
-    .insert({ name: parsed.data })
-    .select("id, name")
+    .insert({ name: parsed.data, is_far: isFar === true })
+    .select("id, name, is_far")
     .single();
 
   if (error) {
@@ -215,7 +219,7 @@ export async function createGroup(raw: unknown): Promise<GroupResult> {
 
   revalidatePath("/companies");
   revalidatePath("/");
-  return { ok: true, id: data.id, name: data.name };
+  return { ok: true, id: data.id, name: data.name, is_far: data.is_far };
 }
 
 /**
@@ -234,7 +238,7 @@ export async function createGroup(raw: unknown): Promise<GroupResult> {
  */
 export async function updateGroup(
   groupId: string,
-  raw: { name: unknown; memberIds: unknown },
+  raw: { name: unknown; memberIds: unknown; isFar?: unknown },
 ): Promise<GroupResult> {
   const parsedName = groupNameSchema.safeParse(raw.name);
   if (!parsedName.success) {
@@ -252,9 +256,9 @@ export async function updateGroup(
   // theirs, which reads the same to the user.
   const { data: group, error: renameError } = await supabase
     .from("company_groups")
-    .update({ name: parsedName.data })
+    .update({ name: parsedName.data, is_far: raw.isFar === true })
     .eq("id", groupId)
-    .select("id, name")
+    .select("id, name, is_far")
     .maybeSingle();
 
   if (renameError) {
@@ -301,7 +305,9 @@ export async function updateGroup(
 
   revalidatePath("/companies");
   revalidatePath("/");
-  return { ok: true, id: group.id, name: group.name };
+  // The calendar's far marks follow the group's switch.
+  revalidatePath("/trips", "layout");
+  return { ok: true, id: group.id, name: group.name, is_far: group.is_far };
 }
 
 /** A sane cap: the rider has a few dozen companies, not thousands. */

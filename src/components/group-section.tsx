@@ -15,6 +15,7 @@ import { vi } from "@/lib/i18n/vi";
 export function GroupSection({
   name,
   count,
+  far = false,
   open,
   onToggle,
   actions,
@@ -22,6 +23,8 @@ export function GroupSection({
 }: {
   name: string;
   count: number;
+  /** Marked "tỉnh xa": a badge in the calendar's far colour. */
+  far?: boolean;
   open: boolean;
   onToggle: () => void;
   /** Extra buttons at the end of the header, outside the toggle. */
@@ -51,8 +54,15 @@ export function GroupSection({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-bold wrap-anywhere">{name}</span>
-            <span className="tnum block text-xs font-medium">
-              {vi.groups.count(count)}
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span className="tnum text-xs font-medium">
+                {vi.groups.count(count)}
+              </span>
+              {far && (
+                <span className="bg-far text-far-foreground rounded-full px-2 py-0.5 text-[11px] font-bold">
+                  {vi.groups.farBadge}
+                </span>
+              )}
             </span>
           </span>
           <ChevronDown

@@ -90,8 +90,8 @@ export function CompanyList({
     });
   }
 
-  async function submitNewGroup(name: string) {
-    const result = await createGroup(name);
+  async function submitNewGroup(name: string, isFar: boolean) {
+    const result = await createGroup(name, isFar);
     if (!result.ok) return result;
     // Open a new group straight away, so it is obvious where it went.
     setOpenGroups((prev) => new Set(prev).add(result.id));
@@ -251,6 +251,7 @@ export function CompanyList({
             key={group.id}
             name={group.name}
             count={members.length}
+            far={group.is_far}
             // A search forces matching groups open; otherwise the rider decides.
             open={searching || openGroups.has(group.id)}
             onToggle={() => toggleGroup(group.id)}

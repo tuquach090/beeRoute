@@ -133,6 +133,12 @@ companies.group_id → foreign key (group_id, user_id)
 - Gán nhóm khi lưu công ty bằng câu `update` riêng sau `save_company`, cùng câu với
   ảnh mã vào cổng — không đổi chữ ký hàm (quy tắc 3.8).
 - **Gộp công ty**: công ty giữ lại giữ nhóm của nó; nhóm của các công ty bị gộp bỏ đi.
+- **`is_far boolean not null default false`** (migration `20261229000001`): nhóm
+  "tỉnh xa / đi xa". Chuyến nào ghé một công ty trong nhóm như vậy hiện là **Tỉnh xa**
+  trên lịch. Cột trên nhóm chứ không trên từng công ty: chủ dự án vốn đã gom khách
+  xa vào chung nhóm, bật một công tắc là đánh dấu cả nhóm. **Không lưu gì lên
+  chuyến** — tính lúc đọc lịch (`src/lib/trips/queries.ts`), nên bật/tắt nhóm thì
+  chuyến cũ cũng đổi nhãn theo.
 - **Sửa nhóm** (`updateGroup` trong `src/lib/companies/actions.ts`): đổi tên trước,
   rồi tính ai vào ai ra **so với thành viên hiện có trong database** (không tin vào
   màn hình có thể đã cũ), rồi hai câu `update`. Ba câu riêng, **không chung

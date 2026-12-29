@@ -13,9 +13,9 @@ const company = (
 ) => ({ id, display_name, group_id, address, company_contacts: [] });
 
 const groups = [
-  { id: "bd", name: "Bình Dương" },
-  { id: "td", name: "Thủ Đức" },
-  { id: "empty", name: "Đồng Nai" },
+  { id: "bd", name: "Bình Dương", is_far: true },
+  { id: "td", name: "Thủ Đức", is_far: false },
+  { id: "empty", name: "Đồng Nai", is_far: false },
 ];
 
 const companies = [
