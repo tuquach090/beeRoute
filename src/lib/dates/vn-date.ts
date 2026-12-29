@@ -158,3 +158,16 @@ export function buildMonthGrid(ym: YearMonth): CalendarCell[] {
 
   return cells;
 }
+
+/**
+ * The seven dates, Monday to Sunday, of the week holding `iso` — the row the
+ * calendar folds down to once the month grid scrolls away.
+ */
+export function weekContaining(iso: string): string[] {
+  const { year, month, day } = parseIsoDate(iso);
+  const back = weekdayMondayFirst(year, month, day);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(Date.UTC(year, month - 1, day - back + i));
+    return toIsoDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+  });
+}

@@ -51,3 +51,43 @@ export function dayMarks(trips: Classifiable[]): DayMarks {
     sample: trips.some((t) => t.sample_count > 0),
   };
 }
+
+/** The four counts at the top of the calendar, for the month shown. */
+export type MonthSummary = {
+  trips: number;
+  stops: number;
+  far: number;
+  samples: number;
+};
+
+export function monthSummary(
+  trips: { stop_count: number; is_far: boolean; sample_count: number }[],
+): MonthSummary {
+  return {
+    trips: trips.length,
+    stops: trips.reduce((n, t) => n + t.stop_count, 0),
+    far: trips.filter((t) => t.is_far).length,
+    samples: trips.reduce((n, t) => n + t.sample_count, 0),
+  };
+}
+
+/**
+ * A trip's stop names for its card: all of them when they fit, otherwise the
+ * first and the last with the count of those in between — a long round would
+ * otherwise wrap into an unreadable block of "→".
+ */
+export function routeSummary(
+  names: string[],
+  maxShown = 3,
+): { shown: string[]; hidden: number } {
+  if (names.length <= maxShown) return { shown: names, hidden: 0 };
+  return {
+    shown: [names[0], names[names.length - 1]],
+    hidden: names.length - 2,
+  };
+}
+
+/** Index of the first stop not yet delivered, or -1 when all are. */
+export function nextStopIndex(delivered: boolean[]): number {
+  return delivered.findIndex((d) => !d);
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  weekContaining,
   addMonths,
   buildMonthGrid,
   daysInMonth,
@@ -196,5 +197,33 @@ describe("buildMonthGrid", () => {
     const cells = buildMonthGrid({ year: 2026, month: 1 });
     expect(cells[0].iso.startsWith("2025-12")).toBe(true);
     expect(cells.at(-1)!.iso.startsWith("2026-02")).toBe(true);
+  });
+});
+
+describe("weekContaining", () => {
+  it("runs Monday to Sunday around the date", () => {
+    // 29/12/2026 is a Tuesday.
+    expect(weekContaining("2026-12-29")).toEqual([
+      "2026-12-28",
+      "2026-12-29",
+      "2026-12-30",
+      "2026-12-31",
+      "2027-01-01",
+      "2027-01-02",
+      "2027-01-03",
+    ]);
+  });
+
+  it("starts on the date itself on a Monday and ends on it on a Sunday", () => {
+    expect(weekContaining("2026-12-28")[0]).toBe("2026-12-28");
+    expect(weekContaining("2026-03-01")).toEqual([
+      "2026-02-23",
+      "2026-02-24",
+      "2026-02-25",
+      "2026-02-26",
+      "2026-02-27",
+      "2026-02-28",
+      "2026-03-01",
+    ]);
   });
 });

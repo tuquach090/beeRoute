@@ -270,11 +270,10 @@ chuyển sang công ty giữ lại. Chuyến cũ **đổi luôn tên/địa ch�
 giữ lại — chủ dự án chọn vậy, vì gộp nghĩa là chúng vốn là một công ty. Chi tiết ở
 mục 7.
 
-Ở trang xem chuyến, liên hệ dưới mỗi điểm nằm sau một nút **"Liên hệ (n)"**, bấm mở
-**bảng trượt từ đáy màn hình** (thêm 29/12/2026: mười điểm mà xổ hết số thì các nút "Đã
-giao" cách nhau cả màn hình; xổ tại chỗ thì nằm trên cao, ngón cái tay trái không với
+Ở trang xem chuyến, liên hệ dưới mỗi điểm nằm sau nút **📞 n**, bấm mở **bảng trượt từ
+đáy màn hình** (thêm 29/12/2026: xổ tại chỗ thì nằm trên cao, ngón cái tay trái không với
 tới — chủ dự án chọn popup). Bảng đóng bằng **nút "Đóng" rộng ở đáy**, không dùng dấu X
-ở góc trên phải. Mỗi liên hệ (dưới từng điểm, trong hộp thông tin công ty, trong hộp liên hệ ở
+ở góc trên phải. Bố cục cả trang: mục 5.5. Mỗi liên hệ (dưới từng điểm, trong hộp thông tin công ty, trong hộp liên hệ ở
 bản đồ — chung `src/components/contact-rows.tsx`): **tên nằm một dòng riêng, hiện đủ,
 không cắt** (trước đây tên đứng sau số và bị cắt mất trên điện thoại), dưới là số —
 **bấm số là gọi**, bên cạnh có nút **Zalo** và **Chép số**, cùng component với popup
@@ -302,6 +301,28 @@ database lẫn `.refine` trong `src/lib/validation/settings.ts`.
 
 Lưới tháng, chọn một ngày thì hiện khung **Sáng** và **Chiều**, mỗi khung một chuyến
 chính và các chuyến phụ.
+
+**Làm lại giao diện 29/12/2026** theo bản mô phỏng chủ dự án duyệt (`mockups/trip-ui.html`,
+không commit), cho người chạy xe **một tay**:
+
+- **Lịch** (`trip-calendar.tsx`): bốn ô **tóm tắt tháng** trên cùng (chuyến, điểm giao,
+  tỉnh xa, lần lấy mẫu — `monthSummary`); nút **Hôm nay**; **vuốt ngang** khung lịch để
+  đổi tháng (`touch-pan-y` để cuộn dọc vẫn của trình duyệt); chọn ngày thì **tự cuộn**
+  tới chuyến của ngày đó; khi tiêu đề tháng cuộn khuất thì **một hàng tuần**
+  (`weekContaining`) ghim ngay dưới thanh đầu trang. Buổi trống chỉ còn **một dòng**
+  "— chưa có chuyến · Tạo". Thẻ chuyến có **thanh tiến độ giao** và tuyến rút gọn
+  "điểm đầu → … → điểm cuối (+n điểm giữa)" (`routeSummary`).
+- **Chi tiết tuyến** (`trip-detail.tsx`): khối tóm tắt trên cùng (số điểm, km, **Đã giao
+  x/y** + thanh tiến độ, "Kế tiếp: điểm k", **Bản đồ**, **Mở Google Maps**); **Sửa tuyến**
+  và **Xoá chuyến** dồn vào nút **⋯** (bảng từ đáy, xoá phải xác nhận). Thẻ điểm **gọn**:
+  tên, địa chỉ một dòng, hàng nút nhỏ **📞 n · Ghi chú · 📷 n · Mẫu** (liên hệ, ảnh mở
+  bảng từ đáy; ghi chú mở bảng **từ trên** vì bàn phím; Mẫu bật/tắt tại chỗ), hai nút to
+  **Dẫn đường / Giao xong**; chạm thẻ để mở phần còn lại (địa chỉ đủ, thông tin công ty).
+  **Điểm kế tiếp** viền vàng mật + nhãn "Kế tiếp". **Điểm đã giao thu thành một dòng**
+  có giờ giao, chạm để mở lại. **Thanh cố định trên thanh tab** cho điểm kế tiếp: 📞 ·
+  Dẫn đường · Giao xong; giao xong thì thanh tự sang điểm sau và trang tự cuộn tới đó
+  (`nextStopIndex`). Mở trang là cuộn tới điểm chưa giao đầu tiên. Đánh dấu giao đổi
+  trên màn hình trước, gọi server sau; lỗi thì trả lại.
 
 **Dưới mỗi ngày** (thêm 20/11/2026): hai vạch Sáng/Chiều — **xanh** = có chuyến,
 **đỏ và dày hơn** = đi tỉnh xa — cộng **chấm vàng mật** nếu hôm đó có lấy mẫu. Có chú
