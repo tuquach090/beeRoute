@@ -417,6 +417,7 @@ export const vi = {
     saving: "Đang lưu…",
   },
   tripDetail: {
+    contacts: (n: number) => `Liên hệ (${n})`,
     edit: "Sửa tuyến",
     editCompany: "Sửa thông tin công ty",
     gatePhotoOpen: "Chạm vào ảnh để mở to.",

@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   Check,
   ChevronLeft,
+  ChevronUp,
   ExternalLink,
   Info,
   KeyRound,
@@ -14,6 +15,7 @@ import {
   MapPin,
   Navigation,
   Pencil,
+  Phone,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,6 +33,16 @@ import {
 } from "@/components/ui/dialog";
 import { PhotoUploader } from "@/components/photo-uploader";
 import { ContactRows } from "@/components/contact-rows";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import {
   deleteTrip,
   setStopDelivered,
@@ -371,7 +383,12 @@ function StopRow({
           </p>
         )}
 
-        {stop.contacts.length > 0 && <ContactRows contacts={stop.contacts} />}
+        {stop.contacts.length > 0 && (
+          <StopContactsSheet
+            title={stop.display_name}
+            contacts={stop.contacts}
+          />
+        )}
 
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm" className="gap-1.5">
@@ -531,5 +548,69 @@ function CompanyInfoDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * A stop's contacts behind one button, in a sheet from the bottom of the
+ * screen (owner, 29/12/2026): on a ten-stop trip the numbers listed inline
+ * pushed the "delivered" buttons a screen apart, and folding them open in
+ * place left them at the top of the stop — out of reach of a left thumb on
+ * a phone held in one hand. The sheet sits low, and closes with a wide
+ * button at the bottom instead of the corner cross.
+ */
+function StopContactsSheet({
+  title,
+  contacts,
+}: {
+  title: string;
+  contacts: TripStopView["contacts"];
+}) {
+  return (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full justify-start gap-2 font-semibold"
+        >
+          <Phone className="text-primary size-4 shrink-0" aria-hidden />
+          <span className="flex-1 text-left">
+            {vi.tripDetail.contacts(contacts.length)}
+          </span>
+          <ChevronUp
+            className="text-muted-foreground size-4 shrink-0"
+            aria-hidden
+          />
+        </Button>
+      </SheetTrigger>
+      <SheetContent
+        side="bottom"
+        showCloseButton={false}
+        className="mx-auto max-h-[85dvh] max-w-md gap-0 rounded-t-2xl p-0"
+      >
+        <SheetHeader className="border-b px-4 py-3">
+          <SheetTitle className="text-base font-bold wrap-anywhere">
+            {title}
+          </SheetTitle>
+          <SheetDescription>{vi.tripMap.contactsHint}</SheetDescription>
+        </SheetHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2">
+          <ContactRows contacts={contacts} />
+        </div>
+        <SheetFooter
+          className="border-t px-4 py-3"
+          style={{
+            paddingBottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))",
+          }}
+        >
+          <SheetClose asChild>
+            <Button type="button" variant="secondary" className="h-12 w-full">
+              {vi.common.close}
+            </Button>
+          </SheetClose>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

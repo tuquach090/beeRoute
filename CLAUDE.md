@@ -270,9 +270,15 @@ chuyển sang công ty giữ lại. Chuyến cũ **đổi luôn tên/địa ch�
 giữ lại — chủ dự án chọn vậy, vì gộp nghĩa là chúng vốn là một công ty. Chi tiết ở
 mục 7.
 
-Ở trang xem chuyến, mỗi số liên lạc (dưới từng điểm và trong hộp thông tin công ty) là
-một dòng: **bấm số là gọi**, bên cạnh có nút **Zalo** và **Chép số** — cùng component
-với popup trong form (`src/components/phone-actions.tsx`, thêm 09/12/2026).
+Ở trang xem chuyến, liên hệ dưới mỗi điểm nằm sau một nút **"Liên hệ (n)"**, bấm mở
+**bảng trượt từ đáy màn hình** (thêm 29/12/2026: mười điểm mà xổ hết số thì các nút "Đã
+giao" cách nhau cả màn hình; xổ tại chỗ thì nằm trên cao, ngón cái tay trái không với
+tới — chủ dự án chọn popup). Bảng đóng bằng **nút "Đóng" rộng ở đáy**, không dùng dấu X
+ở góc trên phải. Mỗi liên hệ (dưới từng điểm, trong hộp thông tin công ty, trong hộp liên hệ ở
+bản đồ — chung `src/components/contact-rows.tsx`): **tên nằm một dòng riêng, hiện đủ,
+không cắt** (trước đây tên đứng sau số và bị cắt mất trên điện thoại), dưới là số —
+**bấm số là gọi**, bên cạnh có nút **Zalo** và **Chép số**, cùng component với popup
+trong form (`src/components/phone-actions.tsx`, thêm 09/12/2026).
 
 Ở trang xem chuyến, **bấm tên công ty** mở hộp thông tin: địa chỉ, ảnh mã vào cổng,
 số liên hệ, ghi chú — đọc sống từ `companies`, không phải snapshot.
